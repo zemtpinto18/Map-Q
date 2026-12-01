@@ -1,0 +1,120 @@
+# MAP-Q — M3: o percurso dos dados do cenário C1, com os nós da vista física do M2.
+#   docker compose up --build
+#   docker compose up --build --scale validacao=3      (elasticidade: 3 réplicas do nó de validação)
+#
+# Simplificações face ao M2: 1 broker Kafka em vez de 3; volume partilhado em vez de MinIO (S3);
+# o Portal MAP é um simulador do CKAN; o email é simulado.
+
+x-mapq: &mapq
+  build: .
+  image: mapq:m3
+  restart: on-failure
+  environment: &mapq-env
+    KAFKA_BROKERS: kafka:9092
+    DB_URL: jdbc:postgresql://postgres:5432/mapq
+    DB_USER: mapq
+    DB_PASSWORD: mapq
+    ARQUIVO_DIR: /dados/arquivo
+    RECECAO_URL: http://rececao:8080
+    CKAN_URL: http://ckan-simulado:8080
+  volumes:
+    - arquivo:/dados/arquivo
+  depends_on:
+    kafka-topicos:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+
+services:
+  kafka:
+    image: apache/kafka:3.8.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  # cria os tópicos do C1 (M2, Tabela 28) com 6 partições: até 6 réplicas de cada nó trabalham em paralelo
+  kafka-topicos:
+    image: apache/kafka:3.8.0
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        for t in envios validados prontos-a-publicar falhas tempo-real rejeitados; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists \
+            --topic "$$t" --partitions 6 --replication-factor 1
+        done
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: mapq
+      POSTGRES_USER: mapq
+      POSTGRES_PASSWORD: mapq
+    volumes:
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mapq -d mapq"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # nó de receção (P1): API de envio de ficheiros e Gestor do estado do envio
+  rececao:
+    <<: *mapq
+    environment:
+      <<: *mapq-env
+      MAPQ_NO: rececao
+    ports:
+      - "8081:8080"
+
+  # nó de validação (P2): Motor de validação e Classificador. Escala com --scale validacao=N
+  validacao:
+    <<: *mapq
+    environment:
+      <<: *mapq-env
+      MAPQ_NO: validacao
+
+  # nó de publicação (P3): Gestor de publicação e Ligação ao Portal MAP
+  publicacao:
+    <<: *mapq
+    environment:
+      <<: *mapq-env
+      MAPQ_NO: publicacao
+
+  # nó de alertas (P4): Gestor de alertas e Notificador
+  alertas:
+    <<: *mapq
+    environment:
+      <<: *mapq-env
+      MAPQ_NO: alertas
+
+  # simulador do Portal MAP (CKAN), para a demonstração do cenário de falha S3
+  ckan-simulado:
+    <<: *mapq
+    environment:
+      <<: *mapq-env
+      MAPQ_NO: ckan
+    ports:
+      - "8090:8080"
+
+volumes:
+  arquivo:

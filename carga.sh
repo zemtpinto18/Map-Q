@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Teste de carga simples para o RNF17 e o RNF18: envia N ficheiros GTFS com P pedidos em paralelo e mede o
+# tempo até à resposta "202 Aceite". Uso: ./carga.sh [N=100] [P=10]
+# Para ver a elasticidade, repita com mais réplicas do nó de validação:
+#   docker compose up -d --scale validacao=3
+set -euo pipefail
+
+N=${1:-100}
+P=${2:-10}
+API=${API:-http://localhost:8081}
+FICHEIRO="$(cd "$(dirname "$0")" && pwd)/exemplos/gtfs-valido.zip"
+SAIDA=$(mktemp)
+
+echo "A enviar $N envios, $P de cada vez..."
+INICIO=$(date +%s)
+seq "$N" | xargs -P "$P" -I{} curl -s -o /dev/null -w '%{http_code} %{time_total}\n' -X POST "$API/api/envios" \
+  -H "X-Fonte: tub" -H "X-Chave: demo-tub" -H "X-Nome-Ficheiro: carga-{}.zip" -H "Content-Type: application/octet-stream" --data-binary @"$FICHEIRO" >> "$SAIDA"
+FIM=$(date +%s)
+
+echo "Respostas por código HTTP:"
+cut -d' ' -f1 "$SAIDA" | sort | uniq -c
+echo "Tempo até à resposta (s): percentil 50, 95 e máximo"
+cut -d' ' -f2 "$SAIDA" | sort -n | awk '{a[NR]=$1} END {printf "  p50=%.3f  p95=%.3f  max=%.3f\n", a[int(NR*0.5)], a[int(NR*0.95)], a[NR]}'
+echo "Duração total: $((FIM - INICIO)) s"
+echo
+echo "Atraso de cada consumidor (mensagens por tratar em cada tópico):"
+docker compose exec -T kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+  --describe --all-groups 2>/dev/null | awk 'NR==1 || /mapq/ {print "  " $1, $2, $3, $6}' || true
+rm -f "$SAIDA"

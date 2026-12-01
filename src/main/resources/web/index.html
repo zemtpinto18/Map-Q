@@ -1,0 +1,555 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAP-Q · Qualidade dos dados de mobilidade</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='12' fill='%23b5562e'/%3E%3Cpath d='M6 12.5l4 4L18 8' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f3f2ec; --card:#ffffff; --ink:#1f2a24; --muted:#6b736c; --line:#e3e2da;
+  --green:#2f4a3a; --green-2:#3d5e4a; --sage:#6f9a78; --sage-soft:#e3ede5;
+  --rust:#b5562e; --rust-soft:#f6e4da; --amber:#c58b1c; --amber-soft:#f8ecd2;
+  --red:#b3352b; --red-soft:#f7dcd8; --violet:#6c5a8e; --violet-soft:#ebe6f3;
+  --shadow:0 1px 2px rgba(31,42,36,.06),0 6px 20px rgba(31,42,36,.06);
+  --radius:16px;
+  --head:"Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px}
+button{font-family:inherit}
+.wrap{max-width:1380px;margin:0 auto;padding:0 28px 48px}
+
+/* ---------------- barra de topo */
+.top{background:var(--green);color:#fff;position:relative;overflow:hidden}
+.top:after{content:"";position:absolute;right:-120px;top:-160px;width:420px;height:420px;border-radius:50%;
+  background:radial-gradient(circle,rgba(111,154,120,.35),rgba(111,154,120,0) 70%)}
+.top .wrap{display:flex;align-items:center;gap:18px;padding-top:18px;padding-bottom:18px;position:relative;z-index:1}
+.logo{width:44px;height:44px;border-radius:50%;background:var(--rust);display:grid;place-items:center;flex:none;
+  box-shadow:0 0 0 6px rgba(181,86,46,.18)}
+.logo svg{width:22px;height:22px}
+.brand h1{margin:0;font-family:var(--head);font-weight:700;font-size:22px;letter-spacing:.06em}
+.brand p{margin:2px 0 0;color:#c9d8cd;font-size:13px}
+.spacer{flex:1}
+.portal{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);
+  padding:8px 10px 8px 14px;border-radius:999px}
+.portal .lbl{font-size:12px;color:#c9d8cd;line-height:1.2}
+.portal .lbl b{display:block;color:#fff;font-size:13px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:#7fd08f;box-shadow:0 0 0 4px rgba(127,208,143,.2);flex:none}
+.dot.off{background:#ff8a7a;box-shadow:0 0 0 4px rgba(255,138,122,.22);animation:pisca 1.1s infinite}
+@keyframes pisca{50%{opacity:.35}}
+.switch{width:46px;height:26px;border-radius:999px;background:#7fae88;border:0;position:relative;cursor:pointer;transition:background .25s}
+.switch:after{content:"";position:absolute;top:3px;left:23px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .25s}
+.switch.off{background:#8c5a4a}.switch.off:after{left:3px}
+
+/* ---------------- grelha */
+.grid-hero{display:grid;grid-template-columns:380px 1fr;gap:22px;margin-top:-1px;padding-top:24px}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);border:1px solid rgba(0,0,0,.02)}
+.card h2{font-family:var(--head);font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--sage);margin:0;font-weight:700}
+.card .hd{display:flex;align-items:center;justify-content:space-between;padding:18px 20px 0}
+.card .bd{padding:16px 20px 20px}
+.hint{color:var(--muted);font-size:12px}
+
+/* ---------------- envio */
+label.f{display:block;font-size:12px;color:var(--muted);margin-bottom:6px}
+select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#fbfbf8;font:inherit;color:var(--ink)}
+.drop{margin-top:14px;border:1.5px dashed #c8cdbf;border-radius:14px;padding:20px 16px;text-align:center;cursor:pointer;
+  background:#fbfbf8;transition:all .2s}
+.drop:hover,.drop.over{border-color:var(--sage);background:var(--sage-soft)}
+.drop svg{width:30px;height:30px;color:var(--sage)}
+.drop b{display:block;margin-top:6px;font-size:14px}
+.drop span{font-size:12px;color:var(--muted)}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.qbtn{display:flex;align-items:center;gap:8px;text-align:left;padding:9px 10px;border-radius:10px;border:1px solid var(--line);
+  background:#fff;cursor:pointer;font-size:12.5px;color:var(--ink);transition:transform .12s,box-shadow .2s,border-color .2s}
+.qbtn:hover{transform:translateY(-1px);box-shadow:var(--shadow);border-color:#d7dbd0}
+.qbtn i{width:8px;height:8px;border-radius:50%;flex:none}
+.qbtn small{display:block;color:var(--muted);font-size:11px}
+.resp{margin-top:14px;border-radius:12px;padding:12px 14px;background:var(--sage-soft);display:none;font-size:13px;line-height:1.45}
+.resp.show{display:block;animation:entra .35s ease}
+.resp.erro{background:var(--red-soft)}
+.resp .t{font-family:var(--head);font-size:22px;font-weight:700;color:var(--green)}
+.resp.erro .t{color:var(--red)}
+@keyframes entra{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---------------- pipeline */
+.pipe{padding:10px 24px 22px}
+.stations{display:grid;grid-template-columns:repeat(5,1fr);position:relative;margin-top:18px}
+.track{position:absolute;left:10%;right:10%;top:31px;height:4px;background:#e8e7e0;border-radius:4px;overflow:hidden}
+.track .fill{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,var(--sage),var(--green-2));
+  border-radius:4px;transition:width .45s ease}
+.track.erro .fill{background:linear-gradient(90deg,var(--sage),var(--red))}
+.st{text-align:center;position:relative;z-index:1}
+.st .ic{width:66px;height:66px;margin:0 auto;border-radius:50%;background:#fff;border:3px solid #e8e7e0;display:grid;place-items:center;
+  transition:all .35s ease;color:#a3a99f}
+.st .ic svg{width:26px;height:26px}
+.st.on .ic{border-color:var(--sage);color:var(--green);background:var(--sage-soft)}
+.st.now .ic{border-color:var(--green);background:var(--green);color:#fff;box-shadow:0 0 0 8px rgba(61,94,74,.14);animation:pulsa 1.4s infinite}
+.st.bad .ic{border-color:var(--red);background:var(--red);color:#fff;box-shadow:0 0 0 8px rgba(179,53,43,.14)}
+.st.wait .ic{border-color:var(--amber);background:var(--amber);color:#fff;box-shadow:0 0 0 8px rgba(197,139,28,.16);animation:pulsa 1.1s infinite}
+@keyframes pulsa{50%{box-shadow:0 0 0 14px rgba(61,94,74,0)}}
+.st b{display:block;margin-top:10px;font-size:13.5px}
+.st small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.topics{display:grid;grid-template-columns:repeat(5,1fr);margin-top:12px}
+.topic{grid-column:span 1;text-align:center}
+.topic span{display:inline-block;font-size:10.5px;letter-spacing:.04em;color:var(--rust);background:var(--rust-soft);
+  padding:3px 8px;border-radius:999px;transform:translateX(50%)}
+.pipe-info{display:flex;align-items:center;gap:12px;margin-top:20px;padding:12px 14px;border-radius:12px;background:#f7f6f1;min-height:54px}
+.pipe-info .nome{font-weight:600}
+.pipe-info .sub{color:var(--muted);font-size:12px}
+.branch{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);transition:all .3s}
+.branch .bi{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#eceae3;color:#a3a99f;transition:all .3s}
+.branch .bi svg{width:16px;height:16px}
+.branch.on{color:var(--rust)}.branch.on .bi{background:var(--rust);color:#fff;animation:pulsa 1.2s 2}
+
+/* ---------------- indicadores */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:16px;margin-top:22px}
+.kpi{padding:16px 18px;display:flex;align-items:center;gap:14px}
+.kpi .kic{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;flex:none}
+.kpi .kic svg{width:20px;height:20px}
+.kpi .n{font-family:var(--head);font-size:28px;font-weight:700;line-height:1}
+.kpi .l{color:var(--muted);font-size:12px;margin-top:4px}
+
+/* ---------------- lista */
+.grid-main{display:grid;grid-template-columns:1fr 360px;gap:22px;margin-top:22px;align-items:start}
+.rows{padding:8px 10px 12px}
+.row{display:grid;grid-template-columns:44px 1fr 150px 120px 56px;gap:14px;align-items:center;padding:10px 10px;border-radius:12px;
+  cursor:pointer;transition:background .15s}
+.row:hover{background:#f6f5f0}
+.row.novo{animation:destaque 1.6s ease}
+@keyframes destaque{0%{background:var(--sage-soft)}100%{background:transparent}}
+.fmt{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:10.5px;font-weight:700;letter-spacing:.05em}
+.fmt.GTFS{background:var(--sage-soft);color:var(--green)}
+.fmt.GEOJSON{background:var(--violet-soft);color:var(--violet)}
+.fmt.CSV{background:var(--amber-soft);color:#8a6210}
+.fmt.KML{background:var(--rust-soft);color:var(--rust)}
+.row .nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{color:var(--muted);font-size:12px;margin-top:2px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:4px 10px;border-radius:999px;white-space:nowrap}
+.chip:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.c-EM_VALIDACAO{background:#e9eef7;color:#3c5a8a}.c-EM_VALIDACAO:before{animation:pisca 1s infinite}
+.c-PRONTO_A_PUBLICAR{background:#eef3ea;color:#4f7a3f}
+.c-A_AGUARDAR_PUBLICACAO{background:var(--amber-soft);color:#8a6210}.c-A_AGUARDAR_PUBLICACAO:before{animation:pisca 1s infinite}
+.c-PUBLICADO{background:var(--sage-soft);color:var(--green)}
+.c-REJEITADO{background:var(--red-soft);color:var(--red)}
+.selo{display:inline-block;font-family:var(--head);font-weight:700;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;
+  padding:5px 10px;border-radius:8px}
+.s-BOM{background:var(--green);color:#fff}
+.s-ACEITAVEL{background:var(--amber);color:#fff}
+.s-FRACO{background:var(--rust);color:#fff}
+.s-DESATUALIZADO{background:var(--violet);color:#fff}
+.s-REJEITADO{background:var(--red-soft);color:var(--red)}
+.s-NONE{background:#eeede7;color:var(--muted)}
+.ring{width:46px;height:46px;position:relative}
+.ring svg{width:46px;height:46px;transform:rotate(-90deg)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--head);font-size:13px}
+.vazio{padding:40px 20px;text-align:center;color:var(--muted)}
+.vazio svg{width:40px;height:40px;color:#c8cdbf}
+
+/* ---------------- lateral */
+.side{display:flex;flex-direction:column;gap:22px}
+.cat{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.cat:first-child{border-top:0}
+.cat .dn{flex:1;min-width:0}
+.cat .dn b{display:block;font-size:13.5px}
+.cat .dn small{color:var(--muted);font-size:12px}
+.aviso{padding:12px 0;border-top:1px solid var(--line);font-size:12.5px;line-height:1.45}
+.aviso:first-child{border-top:0}
+.aviso .ah{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.aviso .ah b{font-size:12.5px}
+.aviso .ah small{margin-left:auto;color:var(--muted);font-size:11.5px}
+.aviso p{margin:0;color:#4a534c}
+.tag{font-size:10.5px;padding:2px 7px;border-radius:6px;font-weight:600;letter-spacing:.03em}
+.tag.r{background:var(--red-soft);color:var(--red)}.tag.a{background:var(--amber-soft);color:#8a6210}
+
+/* ---------------- detalhe */
+.veu{position:fixed;inset:0;background:rgba(20,28,24,.35);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.veu.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:560px;max-width:100%;background:var(--bg);z-index:21;transform:translateX(105%);
+  transition:transform .32s cubic-bezier(.2,.8,.2,1);overflow-y:auto;box-shadow:-20px 0 60px rgba(0,0,0,.12)}
+.drawer.on{transform:none}
+.dh{background:var(--green);color:#fff;padding:22px 26px 26px;position:relative}
+.dh .x{position:absolute;right:18px;top:16px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.12);
+  color:#fff;cursor:pointer;font-size:18px}
+.dh h3{margin:6px 0 4px;font-size:19px;font-weight:600;word-break:break-all;padding-right:40px}
+.dh .meta{color:#c9d8cd;font-size:12.5px}
+.dh .big{display:flex;align-items:center;gap:18px;margin-top:18px}
+.dh .big .ring,.dh .big .ring svg{width:84px;height:84px}
+.dh .big .ring b{font-size:24px;color:#fff}
+.dsec{padding:18px 26px 4px}
+.dsec h4{font-family:var(--head);font-size:12.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--sage);margin:0 0 12px}
+.dim{display:grid;grid-template-columns:110px 1fr 36px;gap:12px;align-items:center;margin-bottom:10px;font-size:13px}
+.bar{height:9px;background:#e6e5de;border-radius:9px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:9px;transition:width .7s cubic-bezier(.2,.8,.2,1)}
+.dim b{text-align:right;font-family:var(--head)}
+.falha{display:grid;grid-template-columns:46px 1fr;gap:10px;background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:8px;
+  box-shadow:0 1px 2px rgba(0,0,0,.04);font-size:12.5px}
+.falha .cod{font-family:var(--head);font-weight:700;font-size:13px;border-radius:8px;display:grid;place-items:center;height:32px}
+.g-bloqueante .cod{background:var(--red);color:#fff}
+.g-erro .cod{background:var(--rust-soft);color:var(--rust)}
+.g-aviso .cod{background:var(--amber-soft);color:#8a6210}
+.falha small{color:var(--muted)}
+.tl{position:relative;padding-left:22px;margin:4px 0 22px}
+.tl:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:2px;background:#dcdbd3}
+.tl .p{position:relative;margin-bottom:14px;font-size:13px}
+.tl .p:before{content:"";position:absolute;left:-21px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--sage);
+  box-shadow:0 0 0 3px var(--bg)}
+.tl .p small{display:block;color:var(--muted);font-size:12px}
+.ok{background:#fff;border-radius:12px;padding:14px;color:var(--green);font-size:13px;display:flex;gap:10px;align-items:center}
+
+/* ---------------- toasts */
+.toasts{position:fixed;right:24px;bottom:24px;display:flex;flex-direction:column;gap:8px;z-index:30}
+.toast{background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-size:13px;box-shadow:0 10px 30px rgba(0,0,0,.2);
+  display:flex;align-items:center;gap:10px;animation:entra .3s ease}
+.toast i{width:8px;height:8px;border-radius:50%}
+.log{margin-top:16px}
+.log h5{font-family:var(--head);font-size:11.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 8px;font-weight:700}
+.ev{display:grid;grid-template-columns:64px 10px 1fr;gap:10px;align-items:center;padding:7px 0;border-top:1px dashed var(--line);font-size:12.5px;animation:entra .35s ease}
+.ev:first-of-type{border-top:0}
+.ev time{color:var(--muted);font-variant-numeric:tabular-nums;font-size:12px}
+.ev i{width:8px;height:8px;border-radius:50%}
+.ev b{font-weight:600}
+footer{color:var(--muted);font-size:12px;text-align:center;margin-top:30px}
+@media (max-width:1100px){.grid-hero,.grid-main{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+    <div class="brand">
+      <h1>MAP-Q</h1>
+      <p>Qualidade dos dados de mobilidade · Minho Access Point</p>
+    </div>
+    <div class="spacer"></div>
+    <div class="portal" title="Simulador do Portal MAP (CKAN): desligue para mostrar o cenário de falha S3">
+      <span class="dot" id="pDot"></span>
+      <div class="lbl">Portal MAP (CKAN)<b id="pTxt">a ligar…</b></div>
+      <button class="switch" id="pSw" aria-label="Ligar ou desligar o Portal MAP"></button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="grid-hero">
+    <!-- envio (UC1.1 Carregar ficheiro manualmente) -->
+    <div class="card">
+      <div class="hd"><h2>Enviar dados</h2><span class="hint">UC1.1</span></div>
+      <div class="bd">
+        <label class="f" for="fonte">Fonte de dados</label>
+        <select id="fonte"></select>
+        <div class="drop" id="drop">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
+          <b>Arraste um ficheiro ou clique</b>
+          <span>GTFS (zip), GeoJSON, CSV ou KML</span>
+          <input type="file" id="file" hidden>
+        </div>
+        <div class="quick" id="quick"></div>
+        <div class="resp" id="resp"></div>
+      </div>
+    </div>
+
+    <!-- pipeline -->
+    <div class="card">
+      <div class="hd"><h2>O percurso do envio</h2><span class="hint">Pipes and Filters · tópicos Kafka</span></div>
+      <div class="pipe">
+        <div class="stations" id="stations">
+          <div class="track" id="track"><div class="fill" id="fill"></div></div>
+        </div>
+        <div class="topics">
+          <div class="topic"><span>envios</span></div>
+          <div class="topic"><span>validados</span></div>
+          <div class="topic"><span>prontos-a-publicar</span></div>
+          <div class="topic"></div><div class="topic"></div>
+        </div>
+        <div class="pipe-info">
+          <div>
+            <div class="nome" id="pNome">Nenhum envio ainda</div>
+            <div class="sub" id="pSub">Envie um ficheiro para o ver percorrer o sistema</div>
+          </div>
+          <div class="branch" id="branch">
+            <span>falhas → alertas</span>
+            <div class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg></div>
+          </div>
+        </div>
+        <div class="log"><h5>Acontecimentos ao vivo</h5><div id="log"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid-main">
+    <div class="card">
+      <div class="hd"><h2>Envios recentes</h2><span class="hint" id="atual">—</span></div>
+      <div class="rows" id="rows"></div>
+    </div>
+    <div class="side">
+      <div class="card">
+        <div class="hd"><h2>Selo atual por dataset</h2><span class="hint">Catálogo</span></div>
+        <div class="bd" id="cat"></div>
+      </div>
+      <div class="card">
+        <div class="hd"><h2>Avisos aos publicadores</h2><span class="hint">email simulado</span></div>
+        <div class="bd" id="avisos"></div>
+      </div>
+    </div>
+  </section>
+  <footer>MAP-Q · Momento 3 · Grupo TP2-1 · Apache Camel + Apache Kafka</footer>
+</main>
+
+<div class="veu" id="veu"></div>
+<aside class="drawer" id="drawer"></aside>
+<div class="toasts" id="toasts"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ICON = {
+  rececao:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>',
+  validar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>',
+  classif:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.48 12.89L17 22l-5-3-5 3 1.52-9.11"/></svg>',
+  publicar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 16l-4-4-4 4"/><path d="M12 12v9"/><path d="M20.39 18.39A5 5 0 0018 9h-1.26A8 8 0 103 16.3"/></svg>',
+  portal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 014 10 15.3 15.3 0 01-4 10 15.3 15.3 0 01-4-10 15.3 15.3 0 014-10z"/></svg>',
+  enviar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
+  ok:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>',
+  x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+  relogio:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+  estrela:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',
+  caixa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>'
+};
+const ESTACOES = [
+  ["rececao","Receção","F1 · nó de receção"],
+  ["validar","Validação","F3 · 5 dimensões"],
+  ["classif","Classificação","F4 · pontuação e selo"],
+  ["publicar","Publicação","F5 · Ligação ao CKAN"],
+  ["portal","Portal MAP","dados publicados"]];
+const ESTADO = {EM_VALIDACAO:"em validação",PRONTO_A_PUBLICAR:"pronto a publicar",A_AGUARDAR_PUBLICACAO:"a aguardar publicação",
+  PUBLICADO:"publicado",REJEITADO:"rejeitado"};
+const SELO = {BOM:"Bom",ACEITAVEL:"Aceitável",FRACO:"Fraco",DESATUALIZADO:"Desatualizado"};
+const EXEMPLOS = [
+  ["gtfs-valido.zip","tub","GTFS válido","tudo certo","#6f9a78"],
+  ["gtfs-com-falhas.zip","tub","GTFS com falhas","referências partidas","#c58b1c"],
+  ["gtfs-expirado.zip","avic","Calendário expirado","RN01 · Desatualizado","#6c5a8e"],
+  ["gtfs-sem-paragens.zip","tub","Sem stops.txt","bloqueante · RN05","#b3352b"],
+  ["paragens.geojson","cmb","GeoJSON","outra rota (DC3)","#3c5a8a"],
+  ["ocupacao.csv","cmb","CSV","outra rota (DC3)","#8a6210"]];
+
+let envios = [], destaque = null, etapaVista = 0, alvo = 0, portalOn = true, conhecidos = new Map();
+
+/* ---------- utilitários */
+function ha(iso){const s=Math.max(0,(Date.now()-new Date(iso))/1000);
+  if(s<60)return `há ${Math.floor(s)} s`; if(s<3600)return `há ${Math.floor(s/60)} min`;
+  if(s<86400)return `há ${Math.floor(s/3600)} h`; return new Date(iso).toLocaleDateString("pt-PT");}
+function cor(p){return p>=85?"#3d5e4a":p>=60?"#c58b1c":"#b5562e";}
+function anel(p, grande){
+  const r=grande?36:19, c=2*Math.PI*r, v=p==null?0:p, sz=grande?84:46, w=grande?7:5;
+  const fundo=grande?"rgba(255,255,255,.18)":"#ecebe4", traco=grande?"#fff":cor(v);
+  return `<div class="ring"><svg viewBox="0 0 ${sz} ${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${fundo}" stroke-width="${w}"/>
+  <circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${traco}" stroke-width="${w}" stroke-linecap="round"
+   stroke-dasharray="${c}" stroke-dashoffset="${c*(1-v/100)}" style="transition:stroke-dashoffset .8s"/></svg><b>${p==null?"—":p}</b></div>`;}
+function seloHtml(e){
+  if(e.rejeitado||e.estado==="REJEITADO")return `<span class="selo s-REJEITADO">Rejeitado</span>`;
+  if(!e.selo)return `<span class="selo s-NONE">a avaliar</span>`;
+  return `<span class="selo s-${e.selo}">${SELO[e.selo]||e.selo}</span>`;}
+function toast(txt,c="#7fd08f"){const t=document.createElement("div");t.className="toast";t.innerHTML=`<i style="background:${c}"></i>${esc(txt)}`;
+  $("#toasts").appendChild(t);setTimeout(()=>t.remove(),4200); while($("#toasts").children.length>3)$("#toasts").firstChild.remove();}
+async function j(url,opt){const r=await fetch(url,opt);return r.json();}
+const eventos=[];
+function evento(html,c){eventos.unshift({t:new Date(),html,c}); eventos.length=Math.min(eventos.length,6); pintarLog();}
+function pintarLog(){
+  $("#log").innerHTML=eventos.length?eventos.map(e=>`<div class="ev"><time>${e.t.toLocaleTimeString("pt-PT")}</time><i style="background:${e.c}"></i><span>${e.html}</span></div>`).join("")
+   :`<div class="hint">Cada passo do envio aparece aqui: receção, validação, classificação, publicação e avisos.</div>`;}
+
+/* ---------- estações do pipeline */
+function montarEstacoes(){
+  const el=$("#stations");
+  ESTACOES.forEach(([k,n,s],i)=>{const d=document.createElement("div");d.className="st";d.id="st"+i;
+    d.innerHTML=`<div class="ic">${ICON[k]}</div><b>${n}</b><small>${s}</small>`;el.appendChild(d);});
+}
+function etapaDe(e){
+  if(!e)return {n:0,modo:""};
+  switch(e.estado){
+    case "EM_VALIDACAO":return {n:2,modo:"now"};
+    case "REJEITADO":return {n:3,modo:"bad"};
+    case "PRONTO_A_PUBLICAR":return {n:4,modo:"now"};
+    case "A_AGUARDAR_PUBLICACAO":return {n:4,modo:"wait"};
+    case "PUBLICADO":return {n:5,modo:"done"};}
+  return {n:1,modo:"now"};
+}
+let modoAtual="";
+function pintarPipeline(){
+  const {n,modo}=etapaDe(destaque); alvo=n; modoAtual=modo;
+}
+setInterval(()=>{ // avança uma estação de cada vez: o envio "percorre" o pipeline
+  if(etapaVista<alvo)etapaVista++; else if(etapaVista>alvo)etapaVista=alvo;
+  for(let i=0;i<5;i++){const s=$("#st"+i);s.className="st";
+    if(i<etapaVista-1)s.classList.add("on");
+    else if(i===etapaVista-1){
+      if(etapaVista<alvo)s.classList.add("now");
+      else if(modoAtual==="bad")s.classList.add("bad");
+      else if(modoAtual==="wait")s.classList.add("wait");
+      else if(modoAtual==="done")s.classList.add("on");
+      else s.classList.add("now");}}
+  const pct=etapaVista<=1?0:(etapaVista-1)/4*100;
+  $("#fill").style.width=pct+"%";
+  $("#track").classList.toggle("erro",modoAtual==="bad"&&etapaVista===alvo);
+  const temFalha=destaque&&(destaque.estado==="REJEITADO"||["FRACO","DESATUALIZADO"].includes(destaque.selo));
+  $("#branch").classList.toggle("on",!!temFalha&&etapaVista===alvo);
+},380);
+function infoPipeline(){
+  if(!destaque)return;
+  $("#pNome").textContent=`${destaque.ficheiro} · ${destaque.dataset}`;
+  const extra=destaque.estado==="A_AGUARDAR_PUBLICACAO"?" — o Portal MAP não responde; nova tentativa em breve":
+    destaque.estado==="REJEITADO"?" — falha bloqueante, não segue para o portal":
+    destaque.estado==="PUBLICADO"?` — selo ${SELO[destaque.selo]||"—"}, ${destaque.pontuacao} pontos`:"";
+  $("#pSub").textContent=`Estado: ${ESTADO[destaque.estado]||destaque.estado}${extra}`;
+}
+
+/* ---------- envio */
+async function enviar(blob,nome,fonte){
+  const t0=performance.now();
+  const r=await fetch("/api/envios",{method:"POST",body:blob,headers:{"X-Fonte":fonte,"X-Chave":"demo-"+fonte,
+    "X-Nome-Ficheiro":nome,"Content-Type":"application/octet-stream"}});
+  const ms=performance.now()-t0; const d=await r.json(); const el=$("#resp");
+  el.className="resp show"+(r.ok?"":" erro");
+  if(r.ok){
+    el.innerHTML=`<div class="t">${r.status} Aceite · ${(ms/1000).toLocaleString("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:2})} s</div>
+      <b>${esc(nome)}</b> recebido como ${esc(d.formato)}. A validação segue por mensagem no tópico <i>envios</i>
+      — o operador não fica à espera (DC2, RNF17).`;
+    destaque={id:d.id,ficheiro:nome,dataset:d.dataset,estado:"EM_VALIDACAO"}; etapaVista=1; pintarPipeline(); infoPipeline();
+    conhecidos.set(d.id,"EM_VALIDACAO");
+    evento(`<b>${esc(nome)}</b> recebido em ${(ms/1000).toLocaleString("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:2})} s → tópico <i>envios</i>`,"#3c5a8a");
+    carregar();
+  } else {
+    el.innerHTML=`<div class="t">${r.status}</div>${esc(d.erro||"Erro")}`;
+    evento(`<b>${esc(nome)}</b> recusado: ${esc(d.erro||r.status)}`,"#b3352b");
+  }
+}
+async function exemplo(nome,fonte){
+  const b=await (await fetch("/exemplos/"+nome)).blob(); $("#fonte").value=fonte; enviar(b,nome,fonte);}
+
+/* ---------- dados */
+async function carregar(){
+  try{
+    const [lista,cat,avisos]=await Promise.all([j("/api/lista-envios"),j("/api/catalogo"),j("/api/avisos")]);
+    // notificações de mudança de estado
+    lista.forEach(e=>{const antes=conhecidos.get(e.id);
+      if(antes&&antes!==e.estado){
+        const nm=`<b>${esc(e.ficheiro)}</b>`;
+        if(e.estado==="PRONTO_A_PUBLICAR")evento(`${nm} validado e classificado: selo ${SELO[e.selo]||"—"}, ${e.pontuacao} pontos → tópico <i>prontos-a-publicar</i>`,"#c58b1c");
+        if(e.estado==="PUBLICADO")evento(`${nm} publicado no Portal MAP`,"#3d5e4a");
+        if(e.estado==="REJEITADO")evento(`${nm} rejeitado (falha bloqueante) → tópico <i>falhas</i> → aviso ao publicador`,"#b3352b");
+        if(e.estado==="A_AGUARDAR_PUBLICACAO")evento(`${nm} a aguardar: o Portal MAP não respondeu, nova tentativa com espera crescente`,"#c58b1c");
+        if(e.estado==="PUBLICADO")toast(`${e.ficheiro}: publicado com selo ${SELO[e.selo]||"—"} (${e.pontuacao})`, "#7fd08f");
+        if(e.estado==="REJEITADO")toast(`${e.ficheiro}: rejeitado — falha bloqueante`, "#ff8a7a");
+        if(e.estado==="A_AGUARDAR_PUBLICACAO")toast(`${e.ficheiro}: Portal MAP não responde, fica a aguardar`, "#f2c14e");}
+      conhecidos.set(e.id,e.estado);});
+    const novos=new Set(lista.filter(e=>!envios.some(x=>x.id===e.id)).map(e=>e.id));
+    envios=lista;
+    if(destaque){const f=lista.find(e=>e.id===destaque.id); if(f){destaque=f;}}
+    else if(lista.length){destaque=lista[0]; etapaVista=etapaDe(destaque).n;}
+    pintarPipeline(); infoPipeline();
+    pintarKpis(); pintarLista(novos); pintarCatalogo(cat); pintarAvisos(avisos);
+    $("#atual").textContent="atualizado "+new Date().toLocaleTimeString("pt-PT");
+  }catch(err){$("#atual").textContent="sem ligação ao servidor";}
+}
+function pintarKpis(){
+  const n=k=>envios.filter(e=>e.estado===k).length;
+  const pts=envios.filter(e=>e.pontuacao!=null&&!e.rejeitado).map(e=>e.pontuacao);
+  const media=pts.length?Math.round(pts.reduce((a,b)=>a+b,0)/pts.length):"—";
+  const K=[["Envios",envios.length,"#3d5e4a","#e3ede5",ICON.enviar],["Publicados",n("PUBLICADO"),"#3d5e4a","#e3ede5",ICON.ok],
+    ["Rejeitados",n("REJEITADO"),"#b3352b","#f7dcd8",ICON.x],["A aguardar portal",n("A_AGUARDAR_PUBLICACAO"),"#8a6210","#f8ecd2",ICON.relogio],
+    ["Pontuação média",media,"#b5562e","#f6e4da",ICON.estrela]];
+  $("#kpis").innerHTML=K.map(([l,v,c,b,ic])=>`<div class="card kpi"><div class="kic" style="background:${b};color:${c}">${ic}</div>
+    <div><div class="n">${v}</div><div class="l">${l}</div></div></div>`).join("");
+}
+function pintarLista(novos){
+  if(!envios.length){$("#rows").innerHTML=`<div class="vazio">${ICON.caixa}<p>Ainda não há envios.<br>Use um dos exemplos à esquerda.</p></div>`;return;}
+  $("#rows").innerHTML=envios.map(e=>`<div class="row${novos.has(e.id)?" novo":""}" data-id="${e.id}">
+    <div class="fmt ${e.formato}">${e.formato==="GEOJSON"?"GEO":e.formato}</div>
+    <div style="min-width:0"><div class="nm">${esc(e.ficheiro)}</div><div class="meta">${esc(e.dataset)} · ${ha(e.recebidoEm)}${e.falhas!=null?` · ${e.falhas} falha${e.falhas===1?"":"s"}`:""}</div></div>
+    <div><span class="chip c-${e.estado}">${ESTADO[e.estado]||e.estado}</span></div>
+    <div>${seloHtml(e)}</div>
+    <div>${e.rejeitado?anel(0):anel(e.pontuacao)}</div></div>`).join("");
+  document.querySelectorAll(".row").forEach(r=>r.onclick=()=>abrir(r.dataset.id));
+}
+function pintarCatalogo(cat){
+  $("#cat").innerHTML=cat.length?cat.map(c=>`<div class="cat">${anel(c.pontuacao)}<div class="dn"><b>${esc(c.dataset)}</b>
+    <small>${esc(c.operador||"")} · ${ha(c.atualizadoEm)}</small></div><span class="selo s-${c.selo}">${SELO[c.selo]||c.selo}</span></div>`).join("")
+    :`<div class="hint">Ainda nenhum dataset classificado.</div>`;
+}
+function pintarAvisos(av){
+  $("#avisos").innerHTML=av.length?av.map(a=>`<div class="aviso"><div class="ah"><span class="tag ${a.tipo==="FALHA_BLOQUEANTE"?"r":"a"}">
+    ${a.tipo==="FALHA_BLOQUEANTE"?"REJEITADO":"AVISO"}</span><b>${esc(a.destinatario)}</b><small>${ha(a.enviadoEm)}</small></div>
+    <p>${esc(a.texto.split(" Relatório:")[0])}</p></div>`).join("")
+    :`<div class="hint">Sem avisos. Os publicadores são avisados quando um envio é rejeitado ou tem selo Fraco ou Desatualizado.</div>`;
+}
+
+/* ---------- detalhe (UC6.1) */
+async function abrir(id){
+  const d=await j("/api/envios/"+id); const c=d.classificacao||{};
+  const rej=c.rejeitado; const selo=rej?"REJEITADO":(c.selo||"NONE");
+  const dims=c.porDimensao||{};
+  const grupos={}; (d.falhas||[]).forEach(f=>{(grupos[f.dimensao]=grupos[f.dimensao]||[]).push(f);});
+  const NOMES={completude:"Completude",valores:"Valores",atualidade:"Atualidade",consistencia:"Consistência",conformidade:"Conformidade"};
+  $("#drawer").innerHTML=`
+   <div class="dh"><button class="x" onclick="fechar()">×</button>
+     <span class="chip c-${Object.keys(ESTADO).find(k=>ESTADO[k]===d.estado)||""}" style="background:rgba(255,255,255,.14);color:#fff">${esc(d.estado)}</span>
+     <h3>${esc(d.ficheiro)}</h3>
+     <div class="meta">${esc(d.dataset)} · ${esc(d.formato)} · ${(d.tamanho/1024).toLocaleString("pt-PT",{maximumFractionDigits:1})} KB · fonte ${esc(d.fonte)}</div>
+     <div class="big">${anel(rej?0:(c.pontuacao??null),true)}
+       <div><span class="selo s-${selo}" style="font-size:14px;padding:7px 14px">${rej?"Rejeitado":(SELO[c.selo]||"a avaliar")}</span>
+       <div class="meta" style="margin-top:8px">Regras versão ${esc(c.versaoRegras||"—")} · ${d.falhas.length} falha${d.falhas.length===1?"":"s"}</div></div></div>
+   </div>
+   <div class="dsec"><h4>Pontuação por dimensão</h4>
+     ${Object.keys(NOMES).map(k=>{const v=dims[k];return `<div class="dim"><span>${NOMES[k]}</span><div class="bar"><i data-w="${v??0}" style="background:${cor(v??0)}"></i></div><b>${v??"—"}</b></div>`;}).join("")}
+   </div>
+   <div class="dsec"><h4>Falhas encontradas</h4>
+     ${d.falhas.length?Object.entries(grupos).map(([k,fs])=>`<div class="hint" style="margin:10px 0 6px">${NOMES[k]||k}</div>`+
+       fs.map(f=>`<div class="falha g-${f.gravidade}"><div class="cod">${esc(f.regra)}</div><div>${esc(f.mensagem)}<br>
+       <small>${esc(f.gravidade)}${f.ficheiro?` · ${esc(f.ficheiro)}`:""}${f.linha?`, linha ${f.linha}`:""}</small></div></div>`).join("")).join("")
+       :`<div class="ok">${ICON.ok} Nenhuma falha: o ficheiro cumpre todas as regras.</div>`}
+   </div>
+   <div class="dsec"><h4>Histórico do envio</h4><div class="tl">
+     ${d.historico.map(h=>`<div class="p"><b>${esc(h.estado)}</b><small>${new Date(h.em).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} · ${esc(h.motivo||"")}</small></div>`).join("")}
+   </div></div>`;
+  $("#veu").classList.add("on"); $("#drawer").classList.add("on");
+  setTimeout(()=>document.querySelectorAll(".bar i").forEach(i=>i.style.width=i.dataset.w+"%"),60);
+}
+function fechar(){$("#veu").classList.remove("on");$("#drawer").classList.remove("on");}
+$("#veu").onclick=fechar; document.addEventListener("keydown",e=>{if(e.key==="Escape")fechar();});
+
+/* ---------- portal */
+async function portal(){
+  try{const p=await j("/api/demo/portal"); portalOn=p.disponivel;
+    $("#pDot").classList.toggle("off",!portalOn); $("#pSw").classList.toggle("off",!portalOn);
+    $("#pTxt").textContent=portalOn?`online · ${p.publicados.length} publicações`:"em baixo (simulado)";
+  }catch(e){$("#pTxt").textContent="indisponível";}
+}
+$("#pSw").onclick=async()=>{await fetch("/api/demo/portal/disponivel?valor="+(!portalOn),{method:"POST"});
+  evento(portalOn?"<b>Portal MAP desligado</b> (simulação do cenário de falha S3)":"<b>Portal MAP ligado</b>: as publicações pendentes seguem sozinhas",portalOn?"#b3352b":"#3d5e4a");
+  toast(portalOn?"Portal MAP desligado: as publicações ficam a aguardar":"Portal MAP ligado: as publicações pendentes seguem sozinhas",portalOn?"#ff8a7a":"#7fd08f");
+  portal();};
+
+/* ---------- arranque */
+async function iniciar(){
+  montarEstacoes(); pintarLog();
+  try{const fs=await j("/api/fontes"); $("#fonte").innerHTML=fs.map(f=>`<option value="${esc(f.id)}">${esc(f.nome)} — ${esc(f.dataset)}</option>`).join("");}catch(e){}
+  $("#quick").innerHTML=EXEMPLOS.map(([f,fo,t,s,c])=>`<button class="qbtn" data-f="${f}" data-fo="${fo}"><i style="background:${c}"></i><span>${t}<small>${s}</small></span></button>`).join("");
+  document.querySelectorAll(".qbtn").forEach(b=>b.onclick=()=>exemplo(b.dataset.f,b.dataset.fo));
+  const drop=$("#drop"), file=$("#file");
+  drop.onclick=()=>file.click();
+  file.onchange=()=>{if(file.files[0])enviar(file.files[0],file.files[0].name,$("#fonte").value);};
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add("over");};
+  drop.ondragleave=()=>drop.classList.remove("over");
+  drop.ondrop=e=>{e.preventDefault();drop.classList.remove("over");const f=e.dataTransfer.files[0];if(f)enviar(f,f.name,$("#fonte").value);};
+  await carregar(); portal();
+  setInterval(carregar,1500); setInterval(portal,3000);
+}
+iniciar();
+</script>
+</body>
+</html>
