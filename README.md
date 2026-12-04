@@ -15,8 +15,7 @@ Requisitos: Docker com Docker Compose.
 docker compose up --build          # arranca todos os nós da vista física do M2
 ```
 
-Depois abrir http://localhost:8081 (interface do MAP-Q, pelo balanceador de carga). A consola do
-armazenamento de objetos (MinIO) fica em http://localhost:9001 (utilizador `mapq`, palavra-passe `mapq-segredo`).
+Depois abrir http://localhost:8081 (interface do MAP-Q, pelo balanceador de carga).
 
 Para a demonstração pela linha de comandos: `./demo.sh` noutra janela.
 
