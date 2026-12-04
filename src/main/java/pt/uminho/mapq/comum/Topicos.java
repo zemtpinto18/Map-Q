@@ -6,7 +6,7 @@ import org.apache.camel.component.kafka.KafkaConstants;
 import pt.uminho.mapq.comum.Mensagens.Mensagem;
 
 /**
- * Os tópicos Kafka do C1 (M2, Tabela 28) e a forma de os ler e escrever. São os pipes do pipeline.
+ * Os tópicos Kafka do C1 usados pelo código (M2, Tabela 28 e cluster Kafka da vista física) e a forma de os ler e escrever. São os pipes do pipeline.
  */
 public final class Topicos {
 
@@ -14,6 +14,8 @@ public final class Topicos {
     public static final String VALIDADOS = "validados";
     public static final String PRONTOS_A_PUBLICAR = "prontos-a-publicar";
     public static final String FALHAS = "falhas";
+    /** Pedidos de aviso por email, do Gestor de alertas (F6) para o Notificador (F7). */
+    public static final String PEDIDOS_DE_EMAIL = "pedidos-de-email";
 
     private Topicos() {
     }

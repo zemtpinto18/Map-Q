@@ -1,46 +1,39 @@
 package pt.uminho.mapq.comum;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 
 /**
  * Armazenamento dos ficheiros originais, fora das mensagens (DC4): a mensagem leva só a referência.
  *
- * No M3 é um volume partilhado entre os nós (simples de correr numa máquina). Na arquitetura do M2 é um
- * armazenamento de objetos com API S3 (MinIO); trocar é implementar estes dois métodos com o cliente S3.
+ * Na vista física do M2 é o nó "Armazenamento de objetos" (armazenamento compatível com S3, contentores de
+ * ficheiros), a que os nós chegam por HTTPS com a API S3: ver {@link ArmazenamentoS3}, usado com o MinIO no
+ * docker-compose. Sem S3_URL (por exemplo, a correr tudo num só processo durante o desenvolvimento) os
+ * ficheiros ficam numa pasta local ({@link ArmazenamentoPasta}).
  * Os ficheiros nunca são alterados depois de guardados (RNF16, DC8).
  */
-public final class ArmazenamentoObjetos {
-
-    private static final String PREFIXO = "arquivo://";
-    private final Path raiz;
-
-    public ArmazenamentoObjetos(String raiz) {
-        this.raiz = Path.of(raiz);
-    }
+public abstract class ArmazenamentoObjetos {
 
     /** Guarda o ficheiro e devolve a referência que segue na mensagem envioRegistado. */
-    public String guardar(String idEnvio, String nomeFicheiro, byte[] dados) throws IOException {
-        String nome = nomeSeguro(nomeFicheiro);
-        Path dir = raiz.resolve("envios").resolve(idEnvio);
-        Files.createDirectories(dir);
-        Path tmp = Files.createTempFile(dir, ".a-guardar", ".tmp");
-        Files.write(tmp, dados);
-        Files.move(tmp, dir.resolve(nome), StandardCopyOption.ATOMIC_MOVE);
-        return PREFIXO + "envios/" + idEnvio + "/" + nome;
+    public abstract String guardar(String idEnvio, String nomeFicheiro, byte[] dados) throws IOException;
+
+    /** Lê o ficheiro a partir da referência que veio na mensagem. */
+    public abstract byte[] ler(String referencia) throws IOException;
+
+    public static ArmazenamentoObjetos daConfiguracao() {
+        String url = Config.s3Url();
+        if (url.isBlank()) {
+            return new ArmazenamentoPasta(Config.arquivoDir());
+        }
+        return new ArmazenamentoS3(url, Config.s3Contentor(), Config.s3Utilizador(), Config.s3Chave(),
+                Config.s3Regiao());
     }
 
-    public byte[] ler(String referencia) throws IOException {
-        if (referencia == null || !referencia.startsWith(PREFIXO)) {
-            throw new IOException("Referência inválida: " + referencia);
+    /** Chave do objeto: envios/{id do envio}/{nome do ficheiro}. */
+    static String chave(String idEnvio, String nomeFicheiro) {
+        if (idEnvio == null || !idEnvio.matches("[A-Za-z0-9-]+")) {
+            throw new IllegalArgumentException("Identificador de envio inválido: " + idEnvio);
         }
-        Path p = raiz.resolve(referencia.substring(PREFIXO.length())).normalize();
-        if (!p.startsWith(raiz.normalize())) {
-            throw new IOException("Referência fora do arquivo: " + referencia);
-        }
-        return Files.readAllBytes(p);
+        return "envios/" + idEnvio + "/" + nomeSeguro(nomeFicheiro);
     }
 
     static String nomeSeguro(String nome) {

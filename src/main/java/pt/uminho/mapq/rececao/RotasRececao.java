@@ -21,6 +21,9 @@ import pt.uminho.mapq.comum.Topicos;
  * Nó de receção ({P1}). Filter F1 Receber ficheiro: {UC1.2.i.1} API de envio de ficheiros,
  * {UC1.1.c} Receção de ficheiros, {UC1.3.c} Identificador de formato e tipo e {UC1.4.c} Gestor do estado do envio.
  *
+ * Corre atrás do balanceador de carga, com várias réplicas (vista física do M2). A interface web está noutro
+ * nó, o servidor web ({@link pt.uminho.mapq.web.RotasWeb}).
+ *
  * Diagrama S1 do M2: tudo o que a resposta precisa é feito de forma síncrona e rápida; a validação segue por
  * mensagem no tópico envios, e o operador recebe "202 Aceite" sem esperar por ela (DC2, RNF17).
  */
@@ -63,7 +66,7 @@ public class RotasRececao extends RouteBuilder {
                         })
                 .end();
 
-        // Consulta do estado e do relatório de um envio (UC6.1, UC6.2), para a demonstração
+        // Consulta do estado e do relatório de um envio (UC6.1, UC6.2)
         from("platform-http:/api/envios/{id}?httpMethodRestrict=GET").routeId("consultar-envio")
                 .process(e -> {
                     Optional<Map<String, Object>> r = bd.consultarEnvio(e.getIn().getHeader("id", String.class));
@@ -72,47 +75,6 @@ public class RotasRececao extends RouteBuilder {
                     } else {
                         Json.responder(e, 404, Json.erro("Envio não encontrado"));
                     }
-                });
-
-        // ------------------------------------------------------------ interface web (UC1.1, UC6.1, UC6.2)
-        String pagina = recurso("/web/index.html");
-        from("platform-http:/?httpMethodRestrict=GET").routeId("interface-web")
-                .process(e -> {
-                    e.getMessage().removeHeaders("*");
-                    e.getMessage().setHeader(Exchange.CONTENT_TYPE, "text/html; charset=utf-8");
-                    e.getMessage().setBody(pagina);
-                });
-        from("platform-http:/api/lista-envios?httpMethodRestrict=GET").routeId("listar-envios")
-                .process(e -> Json.responder(e, 200, bd.listarEnvios(40)));
-        from("platform-http:/api/catalogo?httpMethodRestrict=GET").routeId("listar-catalogo")
-                .process(e -> Json.responder(e, 200, bd.listarCatalogo()));
-        from("platform-http:/api/fontes?httpMethodRestrict=GET").routeId("listar-fontes")
-                .process(e -> Json.responder(e, 200, bd.listarFontes()));
-        from("platform-http:/api/avisos?httpMethodRestrict=GET").routeId("listar-avisos")
-                .process(e -> Json.responder(e, 200, bd.listarAvisos(8)));
-        // ficheiros de exemplo, para a demonstração com um clique
-        from("platform-http:/exemplos/{nome}?httpMethodRestrict=GET").routeId("ficheiros-exemplo")
-                .process(e -> {
-                    String nome = e.getIn().getHeader("nome", String.class);
-                    byte[] dados = nome != null && nome.matches("[a-z0-9-]+\\.(zip|geojson|csv)")
-                            ? recursoBytes("/exemplos/" + nome) : null;
-                    if (dados == null) {
-                        Json.responder(e, 404, Json.erro("Exemplo não encontrado"));
-                        return;
-                    }
-                    e.getMessage().removeHeaders("*");
-                    e.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/octet-stream");
-                    e.getMessage().setBody(dados);
-                });
-        // estado do Portal MAP simulado, pedido pelo servidor (a página não fala diretamente com o simulador)
-        from("platform-http:/api/demo/portal?httpMethodRestrict=GET").routeId("demo-portal")
-                .process(e -> Json.responder(e, 200, Json.MAPPER.readValue(
-                        pedirAoSimulador("GET", "/simulador/publicados"), Map.class)));
-        from("platform-http:/api/demo/portal/disponivel?httpMethodRestrict=POST").routeId("demo-portal-disponivel")
-                .process(e -> {
-                    String valor = String.valueOf(Boolean.parseBoolean(e.getIn().getHeader("valor", "true", String.class)));
-                    Json.responder(e, 200, Json.MAPPER.readValue(
-                            pedirAoSimulador("POST", "/simulador/disponivel?valor=" + valor), Map.class));
                 });
 
         // {UC1.4.c} Gestor do estado do envio: pedidos síncronos dos nós de validação e de publicação
@@ -134,30 +96,6 @@ public class RotasRececao extends RouteBuilder {
                         case INVALIDO -> Json.responder(e, 409, Json.erro("Transição inválida para " + novo.descricao()));
                     }
                 });
-    }
-
-    private static String recurso(String caminho) {
-        byte[] b = recursoBytes(caminho);
-        return b == null ? "<h1>Interface não encontrada</h1>" : new String(b, java.nio.charset.StandardCharsets.UTF_8);
-    }
-
-    private static byte[] recursoBytes(String caminho) {
-        try (java.io.InputStream in = RotasRececao.class.getResourceAsStream(caminho)) {
-            return in == null ? null : in.readAllBytes();
-        } catch (java.io.IOException ex) {
-            return null;
-        }
-    }
-
-    private static final java.net.http.HttpClient HTTP = java.net.http.HttpClient.newBuilder()
-            .connectTimeout(java.time.Duration.ofSeconds(3)).build();
-
-    private static String pedirAoSimulador(String metodo, String caminho) throws Exception {
-        java.net.http.HttpRequest.Builder req = java.net.http.HttpRequest
-                .newBuilder(java.net.URI.create(pt.uminho.mapq.comum.Config.ckanUrl() + caminho))
-                .timeout(java.time.Duration.ofSeconds(5));
-        req = "POST".equals(metodo) ? req.POST(java.net.http.HttpRequest.BodyPublishers.noBody()) : req.GET();
-        return HTTP.send(req.build(), java.net.http.HttpResponse.BodyHandlers.ofString()).body();
     }
 
     private void receber(Exchange e) throws Exception {

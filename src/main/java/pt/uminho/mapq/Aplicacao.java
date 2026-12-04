@@ -12,16 +12,18 @@ import pt.uminho.mapq.avaliacao.RotasClassificacao;
 import pt.uminho.mapq.avaliacao.RotasValidacao;
 import pt.uminho.mapq.ckan.RotasCkanSimulado;
 import pt.uminho.mapq.comum.ArmazenamentoObjetos;
+import pt.uminho.mapq.comum.Arranque;
 import pt.uminho.mapq.comum.BaseDados;
 import pt.uminho.mapq.comum.ClienteEstadoEnvio;
 import pt.uminho.mapq.comum.Config;
 import pt.uminho.mapq.publicacao.RotasPublicacao;
 import pt.uminho.mapq.rececao.RotasRececao;
+import pt.uminho.mapq.web.RotasWeb;
 
 /**
- * Arranque do MAP-Q. O mesmo programa faz de qualquer nó da vista física do M2; a variável MAPQ_NO diz quais:
- * rececao, validacao, publicacao, alertas, ckan (simulador) ou todos. Assim, cada nó escala sozinho
- * (ex.: docker compose up --scale validacao=3), como pede a DC9.
+ * Arranque de vários nós num só processo (mapq.jar), para desenvolvimento sem Docker. A variável MAPQ_NO diz
+ * quais: rececao, web, validacao, publicacao, alertas, ckan (simulador) ou todos. No docker-compose cada nó da
+ * vista física do M2 corre o seu próprio jar (rececao.jar, validacao.jar, ...), com as suas réplicas (DC9).
  */
 public final class Aplicacao {
 
@@ -34,19 +36,17 @@ public final class Aplicacao {
         boolean todos = nos.contains("todos");
 
         BaseDados bd = BaseDados.daConfiguracao();
-        ArmazenamentoObjetos arquivo = new ArmazenamentoObjetos(Config.arquivoDir());
+        ArmazenamentoObjetos arquivo = ArmazenamentoObjetos.daConfiguracao();
         ClienteEstadoEnvio estado = new ClienteEstadoEnvio(Config.rececaoUrl());
 
-        Main main = new Main();
-        main.addInitialProperty("camel.main.name", "mapq-" + String.join("-", nos));
-        main.addInitialProperty("kafka.brokers", Config.kafkaBrokers());
-        main.addInitialProperty("ckan.url", Config.ckanUrl());
-        boolean http = todos || nos.contains("rececao") || nos.contains("ckan");
-        main.addInitialProperty("camel.server.enabled", String.valueOf(http));
-        main.addInitialProperty("camel.server.port", String.valueOf(Config.httpPorta()));
+        boolean http = todos || nos.contains("rececao") || nos.contains("web") || nos.contains("ckan");
+        Main main = Arranque.preparar(String.join("-", nos), http);
 
         if (todos || nos.contains("rececao")) {
             main.configure().addRoutesBuilder(new RotasRececao(bd, arquivo));
+        }
+        if (todos || nos.contains("web")) {
+            main.configure().addRoutesBuilder(new RotasWeb(bd));
         }
         if (todos || nos.contains("validacao")) {
             main.configure().addRoutesBuilder(new RotasValidacao(bd, arquivo, Clock.systemDefaultZone()));

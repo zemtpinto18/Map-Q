@@ -31,6 +31,27 @@ public final class Config {
         return env("ARQUIVO_DIR", "./dados/arquivo");
     }
 
+    /** Nó "Armazenamento de objetos" (API S3, MinIO no M3). Vazio = pasta local (ARQUIVO_DIR). */
+    public static String s3Url() {
+        return env("S3_URL", "");
+    }
+
+    public static String s3Contentor() {
+        return env("S3_CONTENTOR", "mapq-envios");
+    }
+
+    public static String s3Utilizador() {
+        return env("S3_UTILIZADOR", "mapq");
+    }
+
+    public static String s3Chave() {
+        return env("S3_CHAVE", "mapq-segredo");
+    }
+
+    public static String s3Regiao() {
+        return env("S3_REGIAO", "us-east-1");
+    }
+
     /** Endereço do nó de receção, onde está o Gestor do estado do envio. */
     public static String rececaoUrl() {
         return env("RECECAO_URL", "http://localhost:8080");
