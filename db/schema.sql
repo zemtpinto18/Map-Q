@@ -35,21 +35,22 @@ CREATE TABLE transicoes (
     motivo    TEXT
 );
 
--- {UC11.1.d} Regras de qualidade (valores por omissão; versões novas criadas pelo UC11.x)
+-- {UC11.1.d} Regras de qualidade (valores por omissão; versões novas criadas pelo UC11.x).
+-- O selo segue as RN01 a RN05 e não depende destes valores; eles servem a pontuação (RN11) e os prazos.
 CREATE TABLE regras_qualidade (
     versao                    TEXT PRIMARY KEY,
     ativa                     BOOLEAN NOT NULL,
     criada_em                 TIMESTAMPTZ NOT NULL DEFAULT now(),
-    dias_aviso_expiracao      INT NOT NULL,
-    limiar_bom                INT NOT NULL,
-    limiar_aceitavel          INT NOT NULL,
-    penalizacao_erro          INT NOT NULL,
+    dias_aviso_expiracao      INT NOT NULL,      -- RN10
+    dias_regularidade         INT NOT NULL,      -- RN08
+    penalizacao_importante    INT NOT NULL,
     penalizacao_aviso         INT NOT NULL,
-    peso_completude           NUMERIC NOT NULL,
+    peso_completude           NUMERIC NOT NULL,  -- RN11: seis dimensões
     peso_valores              NUMERIC NOT NULL,
     peso_atualidade           NUMERIC NOT NULL,
     peso_consistencia         NUMERIC NOT NULL,
     peso_conformidade         NUMERIC NOT NULL,
+    peso_regularidade         NUMERIC NOT NULL,
     max_ocorrencias_por_regra INT NOT NULL
 );
 
@@ -81,7 +82,8 @@ CREATE TABLE classificacoes (
     bloqueante     BOOLEAN NOT NULL,
     pontuacao      INT NOT NULL,
     selo           TEXT,
-    completude     INT, valores INT, atualidade INT, consistencia INT, conformidade INT,
+    indicacao_nap  BOOLEAN NOT NULL DEFAULT FALSE,  -- RN06
+    completude     INT, valores INT, atualidade INT, consistencia INT, conformidade INT, regularidade INT,
     calculado_em   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -96,25 +98,43 @@ CREATE TRIGGER resultados_imutaveis BEFORE UPDATE OR DELETE ON resultados
 CREATE TRIGGER classificacoes_imutaveis BEFORE UPDATE OR DELETE ON classificacoes
     FOR EACH ROW EXECUTE FUNCTION proibir_alteracao();
 
--- {UC1.1.d} Catálogo de datasets: selo e pontuação atuais (mudam com o tempo)
+-- {UC1.1.d} Catálogo de datasets: a ficha de cada dataset (nome, licença) e o selo e a pontuação atuais, que
+-- mudam com o tempo (escritos só pelo Classificador, F4)
 CREATE TABLE catalogo (
     dataset        TEXT PRIMARY KEY,
+    nome           TEXT,
+    licenca        TEXT,                          -- RN07: sem licença, a conformidade tem uma falha Importante
     ultimo_envio   TEXT REFERENCES envios(id),
     selo           TEXT,
     pontuacao      INT,
-    atualizado_em  TIMESTAMPTZ NOT NULL
+    indicacao_nap  BOOLEAN,
+    atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- {UC5.1.d} Registo de alertas
+-- {UC5.1.d} Registo de alertas. Um alerta aberto junta as ocorrências do mesmo problema (UC5.1, fluxo 2a)
 CREATE TABLE alertas (
-    id         BIGSERIAL PRIMARY KEY,
-    envio_id   TEXT,
-    fonte      TEXT,
-    dataset    TEXT,
+    id                   BIGSERIAL PRIMARY KEY,
+    envio_id             TEXT,                    -- envio que abriu o alerta
+    fonte                TEXT,
+    dataset              TEXT,
+    tipo                 TEXT NOT NULL,           -- ENVIO_REJEITADO, SELO_FRACO, SELO_DESATUALIZADO, VALIDADE_A_EXPIRAR
+    gravidade            TEXT,
+    chave                TEXT NOT NULL,           -- identifica "o mesmo problema"
+    motivo               TEXT,
+    estado               TEXT NOT NULL DEFAULT 'aberto',
+    ocorrencias          INT NOT NULL DEFAULT 1,
+    criado_em            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    ultima_ocorrencia_em TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX alertas_abertos ON alertas (dataset, chave) WHERE estado = 'aberto';
+
+-- cada envio que deu origem a um alerta (garante que uma mensagem repetida não conta duas vezes)
+CREATE TABLE ocorrencias_alerta (
+    alerta_id  BIGINT NOT NULL REFERENCES alertas(id),
+    envio_id   TEXT NOT NULL,
     tipo       TEXT NOT NULL,
-    motivo     TEXT,
-    estado     TEXT NOT NULL DEFAULT 'aberto',
-    criado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+    em         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (envio_id, tipo)
 );
 
 -- avisos enviados pelo {UC5.2.c} Notificador (email simulado e Caixa de avisos)
@@ -127,12 +147,31 @@ CREATE TABLE avisos (
     enviado_em    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- tentativas de envio recusadas pela receção (RFT03: "todas as tentativas ficam registadas"; UC1.2 2a, UC1.3 2a)
+CREATE TABLE tentativas_recusadas (
+    id             BIGSERIAL PRIMARY KEY,
+    fonte          TEXT,
+    nome_ficheiro  TEXT,
+    tamanho        BIGINT,
+    codigo_http    INT NOT NULL,
+    motivo         TEXT,
+    em             TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- ------------------------------------------------------------------ dados de demonstração
 INSERT INTO regras_qualidade VALUES
-    ('2026.1', TRUE, now(), 7, 85, 60, 25, 5, 0.2, 0.2, 0.2, 0.2, 0.2, 50);
+    ('2026.2', TRUE, now(), 7, 30, 25, 5, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 50);
 
 -- as chaves são guardadas só como resumo SHA-256
 INSERT INTO fontes (id, nome, dataset, chave_sha256, contacto) VALUES
     ('tub',  'Transportes Urbanos de Braga',      'tub-gtfs',  encode(sha256('demo-tub'::bytea), 'hex'),  'dados@tub.exemplo.pt'),
     ('avic', 'AVIC — Transportes de Viana',       'avic-gtfs', encode(sha256('demo-avic'::bytea), 'hex'), 'gtfs@avic.exemplo.pt'),
-    ('cmb',  'Câmara Municipal de Braga (dados)', 'cmb-paragens', encode(sha256('demo-cmb'::bytea), 'hex'), 'sig@cmb.exemplo.pt');
+    ('cmb',  'Câmara Municipal de Braga (dados)', 'cmb-paragens', encode(sha256('demo-cmb'::bytea), 'hex'), 'sig@cmb.exemplo.pt'),
+    ('cmg',  'Câmara Municipal de Guimarães (transportes)', 'cmg-gtfs', encode(sha256('demo-cmg'::bytea), 'hex'), 'mobilidade@cmg.exemplo.pt');
+
+-- fichas dos datasets; o de Guimarães não tem licença, para mostrar a RN07
+INSERT INTO catalogo (dataset, nome, licenca) VALUES
+    ('tub-gtfs',     'Horários dos TUB',                      'CC-BY-4.0'),
+    ('avic-gtfs',    'Horários da AVIC',                      'CC-BY-4.0'),
+    ('cmb-paragens', 'Paragens e ocupação (Braga)',           'CC0-1.0'),
+    ('cmg-gtfs',     'Horários dos transportes de Guimarães', NULL);

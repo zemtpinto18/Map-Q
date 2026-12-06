@@ -6,7 +6,7 @@
 #   balanceador (HAProxy)          -> réplicas dos nós de receção e dos servidores web
 #   web       (web.jar)            servidor web: interface do MAP-Q                   2 réplicas
 #   rececao   (rececao.jar)        JVM + Apache Camel: API de envio de ficheiros      2 réplicas
-#   validacao (validacao.jar)      JVM + Apache Camel: Motor de validação e Classificador   2 réplicas (escala até 6)
+#   validacao (validacao.jar)      JVM + Apache Camel: Motor de validação e Classificador   2 réplicas (escala até 10)
 #   publicacao (publicacao.jar)    Gestor de publicação e Ligação ao Portal MAP (CKAN)       2 réplicas
 #   alertas   (alertas.jar)        Gestor de alertas e Notificador                     2 réplicas
 #   kafka-1..3                     cluster Kafka com 3 brokers (tópicos com 3 cópias)
@@ -14,9 +14,11 @@
 #   minio                          armazenamento de objetos compatível com S3
 # Sistemas externos simulados: Portal MAP (ckan-simulado) e servidor de email (avisos registados).
 
+# Cada nó é construído a partir do mesmo Dockerfile (o Docker reaproveita as camadas, por isso só compila uma
+# vez). Não se dá um nome de imagem comum: com o mesmo nome, as construções em paralelo chocavam
+# ("image mapq:m3 already exists").
 x-mapq: &mapq
   build: .
-  image: mapq:m3
   restart: on-failure
   environment: &mapq-env
     KAFKA_BROKERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
@@ -29,6 +31,9 @@ x-mapq: &mapq
     S3_CHAVE: mapq-segredo
     RECECAO_URL: http://rececao:8080
     CKAN_URL: http://ckan-simulado:8080
+    # endereço público do MAP-Q (o balanceador): ligação para o ficheiro de cada versão publicada e para o relatório
+    MAPQ_URL_PUBLICO: http://localhost:8081
+    MAX_TAMANHO_MB: "100"
     JAVA_TOOL_OPTIONS: -Xmx128m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=32m
   depends_on: &mapq-deps
     kafka-topicos:
@@ -82,12 +87,20 @@ services:
   rececao:
     <<: *mapq
     command: ["/app/rececao.jar"]
+    environment:
+      <<: *mapq-env
+      # recebe ficheiros até 100 MB (RNF07: GTFS de 50 MB) e guarda-os inteiros antes de responder
+      JAVA_TOOL_OPTIONS: -Xmx384m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=32m
     deploy:
       replicas: 2
 
   validacao:
     <<: *mapq
     command: ["/app/validacao.jar"]
+    environment:
+      <<: *mapq-env
+      # o trabalho pesado (RNF07): um GTFS de 50 MB, com 5 milhões de horários, valida-se com cerca de 350 MB
+      JAVA_TOOL_OPTIONS: -Xmx768m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=48m
     deploy:
       replicas: 2
 
@@ -125,7 +138,9 @@ services:
       KAFKA_NODE_ID: 3
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:9092
 
-  # cria os tópicos do cluster Kafka do M2, com 6 partições e 3 cópias (uma em cada broker)
+  # cria os tópicos do cluster Kafka do M2 (Tabela 28), com 3 cópias (uma em cada broker) e 12 partições: cada
+  # partição é lida por uma só réplica de cada nó, e o nó de validação pode ter até 10 réplicas (M2, vista física).
+  # O tópico rejeitados guarda as mensagens 30 dias, para diagnóstico (M2, Tabela 28).
   kafka-topicos:
     image: apache/kafka:3.8.0
     depends_on:
@@ -138,10 +153,12 @@ services:
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        for t in envios tempo-real validados prontos-a-publicar atualizacoes-de-selo tarefas-agendadas falhas pedidos-de-email rejeitados; do
+        for t in envios tempo-real validados prontos-a-publicar atualizacoes-de-selo tarefas-agendadas falhas pedidos-de-email; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists \
-            --topic "$$t" --partitions 6 --replication-factor 3 || exit 1
+            --topic "$$t" --partitions 12 --replication-factor 3 || exit 1
         done
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists \
+          --topic rejeitados --partitions 12 --replication-factor 3 --config retention.ms=2592000000 || exit 1
 
   # ------------------------------------------------------------------ servidor de base de dados
   postgres:

@@ -7,10 +7,13 @@ import java.util.UUID;
 
 import org.apache.camel.Exchange;
 import org.apache.camel.builder.RouteBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import pt.uminho.mapq.comum.ArmazenamentoObjetos;
 import pt.uminho.mapq.comum.BaseDados;
 import pt.uminho.mapq.comum.BaseDados.Fonte;
+import pt.uminho.mapq.comum.Config;
 import pt.uminho.mapq.comum.EstadoEnvio;
 import pt.uminho.mapq.comum.Formato;
 import pt.uminho.mapq.comum.Json;
@@ -28,6 +31,8 @@ import pt.uminho.mapq.comum.Topicos;
  * mensagem no tópico envios, e o operador recebe "202 Aceite" sem esperar por ela (DC2, RNF17).
  */
 public class RotasRececao extends RouteBuilder {
+
+    private static final Logger LOG = LoggerFactory.getLogger(RotasRececao.class);
 
     private final BaseDados bd;
     private final ArmazenamentoObjetos arquivo;
@@ -52,19 +57,33 @@ public class RotasRececao extends RouteBuilder {
                 .process(this::receber)
                 .choice()
                     .when(exchangeProperty("evento").isNotNull())
-                        .setProperty("resposta", body())
-                        .setBody(exchangeProperty("evento"))
-                        .process(Topicos::prepararEnvio)
-                        .marshal().json()
-                        .to(Topicos.produzir(Topicos.ENVIOS))
-                        .log("Envio ${exchangeProperty.idEnvio} registado e entregue no tópico envios")
-                        .process(e -> {
-                            e.getMessage().removeHeaders("*");
-                            e.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, 202);
-                            e.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/json; charset=utf-8");
-                            e.getMessage().setBody(e.getProperty("resposta"));
-                        })
+                        .to("direct:entregar-envio")
                 .end();
+
+        // Mensagem 8 do S1: envioRegistado(id, referência) no tópico envios. O "202 Aceite" só é dado depois de o
+        // Kafka confirmar que guardou a mensagem nas suas réplicas (acks=all): um envio aceite nunca se perde
+        // (RNF05). Se o Kafka não a aceitar, o envio não é aceite e o operador é avisado para repetir (UC1.4, 1a).
+        from("direct:entregar-envio").routeId("F1-entregar-no-topico-envios")
+                .doTry()
+                    .setProperty("resposta", body())
+                    .setBody(exchangeProperty("evento"))
+                    .process(Topicos::prepararEnvio)
+                    .marshal().json()
+                    .to(Topicos.produzir(Topicos.ENVIOS))
+                    .log("Envio ${exchangeProperty.idEnvio} registado e entregue no tópico envios")
+                    .process(e -> {
+                        e.getMessage().removeHeaders("*");
+                        e.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, 202);
+                        e.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/json; charset=utf-8");
+                        e.getMessage().setBody(e.getProperty("resposta"));
+                    })
+                .doCatch(Exception.class)
+                    .process(this::envioNaoEncaminhado)
+                .end();
+
+        // O ficheiro original de um envio aprovado, para o Portal MAP o ir buscar quando publica a versão (UC2.6.2)
+        from("platform-http:/api/envios/{id}/ficheiro?httpMethodRestrict=GET").routeId("ficheiro-do-envio")
+                .process(this::devolverFicheiro);
 
         // Consulta do estado e do relatório de um envio (UC6.1, UC6.2)
         from("platform-http:/api/envios/{id}?httpMethodRestrict=GET").routeId("consultar-envio")
@@ -102,22 +121,35 @@ public class RotasRececao extends RouteBuilder {
         String idFonte = e.getIn().getHeader("X-Fonte", String.class);
         String chave = e.getIn().getHeader("X-Chave", String.class);
         String nome = e.getIn().getHeader("X-Nome-Ficheiro", "dados", String.class);
+        long tamanhoDeclarado = e.getIn().getHeader(Exchange.CONTENT_LENGTH, -1L, Long.class);
 
-        // {UC12.3.d} Registo de fontes: só fontes registadas e ativas podem enviar (RFT03)
+        // {UC12.3.d} Registo de fontes: só fontes registadas e ativas podem enviar (UC1.2, passo 2 e fluxo 2a)
         Optional<Fonte> fonte = bd.autenticarFonte(idFonte, chave);
         if (fonte.isEmpty()) {
-            Json.responder(e, 401, Json.erro("Fonte não registada ou credenciais inválidas"));
+            recusar(e, 401, idFonte, nome, tamanhoDeclarado, "Fonte não registada ou credenciais inválidas");
+            return;
+        }
+        // UC1.1, fluxo 4b: ficheiro acima do tamanho máximo
+        if (tamanhoDeclarado > Config.maxTamanhoBytes()) {
+            recusar(e, 413, idFonte, nome, tamanhoDeclarado, "O ficheiro passa do tamanho máximo de "
+                    + Config.maxTamanhoBytes() / (1024 * 1024) + " MB");
             return;
         }
         byte[] dados = e.getIn().getBody(byte[].class);
         if (dados == null || dados.length == 0) {
-            Json.responder(e, 400, Json.erro("O pedido não tem ficheiro"));
+            recusar(e, 400, idFonte, nome, 0, "O pedido não tem ficheiro"); // UC1.1, fluxo 4b: ficheiro vazio
             return;
         }
-        // {UC1.3.c} Identificador de formato e tipo
+        if (dados.length > Config.maxTamanhoBytes()) {
+            recusar(e, 413, idFonte, nome, dados.length, "O ficheiro passa do tamanho máximo de "
+                    + Config.maxTamanhoBytes() / (1024 * 1024) + " MB");
+            return;
+        }
+        // {UC1.3.c} Identificador de formato e tipo (UC1.3, fluxo 2a: formato não suportado)
         Optional<Formato> formato = IdentificadorFormato.identificar(dados, nome);
         if (formato.isEmpty()) {
-            Json.responder(e, 415, Json.erro("Formato não suportado. Aceites: GTFS (zip), GeoJSON, CSV e KML (RNF12)"));
+            recusar(e, 415, idFonte, nome, dados.length,
+                    "Formato não suportado. Aceites: GTFS (zip), GeoJSON, CSV e KML (RNF12)");
             return;
         }
         String id = UUID.randomUUID().toString();
@@ -135,5 +167,53 @@ public class RotasRececao extends RouteBuilder {
         resposta.put("dataset", fonte.get().dataset());
         resposta.put("consultar", "/api/envios/" + id);
         e.getMessage().setBody(Json.texto(resposta));
+    }
+
+    /** Recusa o pedido e regista a tentativa (RFT03: todas as tentativas ficam registadas). */
+    private void recusar(Exchange e, int codigo, String fonte, String nome, long tamanho, String motivo) {
+        try {
+            bd.registarTentativaRecusada(fonte, nome, Math.max(tamanho, 0), codigo, motivo);
+        } catch (Exception ex) {
+            LOG.warn("Não foi possível registar a tentativa recusada: {}", ex.getMessage());
+        }
+        Json.responder(e, codigo, Json.erro(motivo));
+    }
+
+    /**
+     * O Kafka não aceitou a mensagem: o envio não segue para validação. Fica rejeitado, com o motivo, e o operador
+     * recebe 503 para repetir. Assim nenhum envio fica parado em "em validação" sem ninguém o tratar.
+     */
+    private void envioNaoEncaminhado(Exchange e) {
+        String id = e.getProperty("idEnvio", String.class);
+        Throwable causa = e.getProperty(Exchange.EXCEPTION_CAUGHT, Throwable.class);
+        String motivo = "Não foi possível entregar o envio à validação (" + (causa == null ? "Kafka indisponível"
+                : causa.getClass().getSimpleName()) + "). Repita o envio.";
+        LOG.warn("Envio {} não encaminhado: {}", id, causa == null ? "" : causa.getMessage());
+        try {
+            gestor.mudar(id, EstadoEnvio.REJEITADO, motivo);
+        } catch (Exception ex) {
+            LOG.warn("Não foi possível marcar o envio {} como rejeitado: {}", id, ex.getMessage());
+        }
+        Map<String, Object> corpo = new LinkedHashMap<>();
+        corpo.put("erro", motivo);
+        corpo.put("id", id);
+        Json.responder(e, 503, corpo);
+    }
+
+    /** Só os envios aprovados (a publicar ou publicados) estão disponíveis; os outros respondem 404. */
+    private void devolverFicheiro(Exchange e) throws Exception {
+        String id = e.getIn().getHeader("id", String.class);
+        Optional<BaseDados.FicheiroDoEnvio> f = bd.ficheiroDoEnvio(id);
+        if (f.isEmpty() || f.get().estado() == EstadoEnvio.EM_VALIDACAO || f.get().estado() == EstadoEnvio.REJEITADO) {
+            Json.responder(e, 404, Json.erro("Ficheiro não disponível"));
+            return;
+        }
+        byte[] dados = arquivo.ler(f.get().referencia());
+        String nome = f.get().nome() == null ? "ficheiro" : f.get().nome().replaceAll("[^A-Za-z0-9._-]", "_");
+        e.getMessage().removeHeaders("*");
+        e.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, 200);
+        e.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/octet-stream");
+        e.getMessage().setHeader("Content-Disposition", "attachment; filename=\"" + nome + "\"");
+        e.getMessage().setBody(dados);
     }
 }

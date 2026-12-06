@@ -48,7 +48,7 @@ public final class ValidadoresSimples {
         for (int i = 0; i < features.size(); i++) {
             JsonNode g = features.get(i).path("geometry");
             if (g.isMissingNode() || g.isNull() || !g.has("coordinates")) {
-                f.add(Falha.erro(Dimensao.COMPLETUDE, "G04", "", i + 1, "Elemento " + (i + 1) + " sem geometria"));
+                f.add(Falha.importante(Dimensao.COMPLETUDE, "G04", "", i + 1, "Elemento " + (i + 1) + " sem geometria"));
             }
         }
         return f;
@@ -70,7 +70,7 @@ public final class ValidadoresSimples {
             }
             int n = linhas[i].split(String.valueOf(sep), -1).length;
             if (n != colunas) {
-                f.add(Falha.erro(Dimensao.CONSISTENCIA, "S02", "", i + 1,
+                f.add(Falha.importante(Dimensao.CONSISTENCIA, "S02", "", i + 1,
                         "A linha tem " + n + " colunas e o cabeçalho tem " + colunas));
             }
         }

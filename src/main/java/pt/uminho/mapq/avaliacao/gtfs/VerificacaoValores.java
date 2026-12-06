@@ -35,19 +35,19 @@ public final class VerificacaoValores implements VerificacaoGtfs {
             Double lon = numero(s.get("stop_lon"));
             if (lat == null || lon == null || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
                 if (!vazio(s.get("stop_lat")) || !vazio(s.get("stop_lon"))) {
-                    c.add(Falha.erro(Dimensao.VALORES, "V01", "stops.txt", linha,
+                    c.add(Falha.importante(Dimensao.VALORES, "V01", "stops.txt", linha,
                             "Coordenadas inválidas na paragem " + s.get("stop_id")));
                 }
             } else if (lat < LAT_MIN || lat > LAT_MAX || lon < LON_MIN || lon > LON_MAX) {
-                c.add(Falha.aviso(Dimensao.VALORES, "V02", "stops.txt", linha,
-                        "A paragem " + s.get("stop_id") + " fica fora da região do Minho"));
+                c.add(Falha.importante(Dimensao.VALORES, "V02", "stops.txt", linha,
+                        "A paragem " + s.get("stop_id") + " fica fora do território do Pentágono Urbano (M1, UC2.2)"));
             }
         }
         List<Map<String, String>> routes = feed.linhas("routes.txt");
         for (int i = 0; i < routes.size(); i++) {
             String tipo = routes.get(i).get("route_type");
             if (!vazio(tipo) && !tipoValido(tipo)) {
-                c.add(Falha.erro(Dimensao.VALORES, "V03", "routes.txt", FeedGtfs.Tabela.linhaNoFicheiro(i),
+                c.add(Falha.importante(Dimensao.VALORES, "V03", "routes.txt", FeedGtfs.Tabela.linhaNoFicheiro(i),
                         "route_type inválido: " + tipo));
             }
         }
@@ -58,12 +58,12 @@ public final class VerificacaoValores implements VerificacaoGtfs {
             for (String col : List.of("arrival_time", "departure_time")) {
                 String h = l.get(col);
                 if (!vazio(h) && !HORA.matcher(h).matches()) {
-                    c.add(Falha.erro(Dimensao.VALORES, "V04", "stop_times.txt", linha, "Hora inválida em " + col + ": " + h));
+                    c.add(Falha.importante(Dimensao.VALORES, "V04", "stop_times.txt", linha, "Hora inválida em " + col + ": " + h));
                 }
             }
             String seq = l.get("stop_sequence");
             if (!vazio(seq) && !seq.matches("\\d+")) {
-                c.add(Falha.erro(Dimensao.VALORES, "V06", "stop_times.txt", linha, "stop_sequence não é um inteiro: " + seq));
+                c.add(Falha.importante(Dimensao.VALORES, "V06", "stop_times.txt", linha, "stop_sequence não é um inteiro: " + seq));
             }
         }
         verificarDatas(feed, "calendar.txt", List.of("start_date", "end_date"), c);
@@ -77,7 +77,7 @@ public final class VerificacaoValores implements VerificacaoGtfs {
             for (String col : colunas) {
                 String v = linhas.get(i).get(col);
                 if (!vazio(v) && data(v) == null) {
-                    c.add(Falha.erro(Dimensao.VALORES, "V05", ficheiro, FeedGtfs.Tabela.linhaNoFicheiro(i),
+                    c.add(Falha.importante(Dimensao.VALORES, "V05", ficheiro, FeedGtfs.Tabela.linhaNoFicheiro(i),
                             "Data inválida em " + col + ": " + v + " (formato AAAAMMDD)"));
                 }
             }

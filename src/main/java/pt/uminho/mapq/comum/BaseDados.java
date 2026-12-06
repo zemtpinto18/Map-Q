@@ -67,6 +67,20 @@ public final class BaseDados {
         }
     }
 
+    /** RFT03: todas as tentativas de envio ficam registadas, também as recusadas (UC1.2 2a, UC1.3 2a, UC1.1 4b). */
+    public void registarTentativaRecusada(String fonte, String nomeFicheiro, long tamanho, int codigoHttp,
+                                          String motivo) throws SQLException {
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement("INSERT INTO tentativas_recusadas "
+                + "(fonte, nome_ficheiro, tamanho, codigo_http, motivo) VALUES (?, ?, ?, ?, ?)")) {
+            ps.setString(1, fonte);
+            ps.setString(2, nomeFicheiro);
+            ps.setLong(3, tamanho);
+            ps.setInt(4, codigoHttp);
+            ps.setString(5, motivo);
+            ps.executeUpdate();
+        }
+    }
+
     public Optional<String> contactoDaFonte(String id) throws SQLException {
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement("SELECT contacto FROM fontes WHERE id = ?")) {
             ps.setString(1, id);
@@ -97,6 +111,37 @@ public final class BaseDados {
             }
             registarTransicao(c, id, null, EstadoEnvio.EM_VALIDACAO, "envio recebido");
             c.commit();
+        }
+    }
+
+    /** O ficheiro original de um envio: referência no armazenamento, nome e estado. */
+    public record FicheiroDoEnvio(String referencia, String nome, EstadoEnvio estado) {
+    }
+
+    public Optional<FicheiroDoEnvio> ficheiroDoEnvio(String id) throws SQLException {
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
+                "SELECT referencia, nome_ficheiro, estado FROM envios WHERE id = ?")) {
+            ps.setString(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(new FicheiroDoEnvio(rs.getString(1), rs.getString(2),
+                        EstadoEnvio.valueOf(rs.getString(3)))) : Optional.empty();
+            }
+        }
+    }
+
+    /**
+     * Dias entre este envio e o envio anterior do mesmo dataset, para a regularidade de envio (RN11, RN08).
+     * Nulo se é o primeiro envio do dataset.
+     */
+    public Integer diasDesdeEnvioAnterior(String envioId) throws SQLException {
+        String sql = "SELECT EXTRACT(EPOCH FROM (e.recebido_em - a.recebido_em)) / 86400 FROM envios e "
+                + "JOIN LATERAL (SELECT recebido_em FROM envios x WHERE x.dataset = e.dataset AND x.id <> e.id "
+                + "AND x.recebido_em < e.recebido_em ORDER BY x.recebido_em DESC LIMIT 1) a ON TRUE WHERE e.id = ?";
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, envioId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? (int) Math.floor(rs.getDouble(1)) : null;
+            }
         }
     }
 
@@ -146,24 +191,41 @@ public final class BaseDados {
 
     // ---------------------------------------------------------------- {UC11.1.d} Regras de qualidade
 
+    private static final String COLUNAS_REGRAS = "SELECT versao, dias_aviso_expiracao, dias_regularidade, "
+            + "penalizacao_importante, penalizacao_aviso, peso_completude, peso_valores, peso_atualidade, "
+            + "peso_consistencia, peso_conformidade, peso_regularidade, max_ocorrencias_por_regra FROM regras_qualidade ";
+
+    /** O conjunto de regras ativo (o mais recente). */
     public RegrasQualidade regrasAtivas() throws SQLException {
-        String sql = "SELECT versao, dias_aviso_expiracao, limiar_bom, limiar_aceitavel, penalizacao_erro, "
-                + "penalizacao_aviso, peso_completude, peso_valores, peso_atualidade, peso_consistencia, "
-                + "peso_conformidade, max_ocorrencias_por_regra FROM regras_qualidade WHERE ativa "
-                + "ORDER BY criada_em DESC LIMIT 1";
-        try (Connection c = ligar(); Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
-            if (!rs.next()) {
-                return RegrasQualidade.porOmissao();
-            }
-            Map<Dimensao, Double> pesos = new EnumMap<>(Dimensao.class);
-            pesos.put(Dimensao.COMPLETUDE, rs.getDouble(7));
-            pesos.put(Dimensao.VALORES, rs.getDouble(8));
-            pesos.put(Dimensao.ATUALIDADE, rs.getDouble(9));
-            pesos.put(Dimensao.CONSISTENCIA, rs.getDouble(10));
-            pesos.put(Dimensao.CONFORMIDADE, rs.getDouble(11));
-            return new RegrasQualidade(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5),
-                    rs.getInt(6), pesos, rs.getInt(12));
+        try (Connection c = ligar(); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(COLUNAS_REGRAS + "WHERE ativa ORDER BY criada_em DESC LIMIT 1")) {
+            return rs.next() ? regras(rs) : RegrasQualidade.porOmissao();
         }
+    }
+
+    /**
+     * Uma versão concreta das regras. O Classificador usa a mesma versão com que o envio foi validado, para o
+     * resultado não depender de uma mudança de regras a meio (RNF06, RFT04).
+     */
+    public RegrasQualidade regras(String versao) throws SQLException {
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(COLUNAS_REGRAS + "WHERE versao = ?")) {
+            ps.setString(1, versao);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? regras(rs) : regrasAtivas();
+            }
+        }
+    }
+
+    private static RegrasQualidade regras(ResultSet rs) throws SQLException {
+        Map<Dimensao, Double> pesos = new EnumMap<>(Dimensao.class);
+        pesos.put(Dimensao.COMPLETUDE, rs.getDouble(6));
+        pesos.put(Dimensao.VALORES, rs.getDouble(7));
+        pesos.put(Dimensao.ATUALIDADE, rs.getDouble(8));
+        pesos.put(Dimensao.CONSISTENCIA, rs.getDouble(9));
+        pesos.put(Dimensao.CONFORMIDADE, rs.getDouble(10));
+        pesos.put(Dimensao.REGULARIDADE, rs.getDouble(11));
+        return new RegrasQualidade(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), pesos,
+                rs.getInt(12));
     }
 
     // ---------------------------------------------------------------- {UC2.1.d} Resultados de qualidade
@@ -227,17 +289,18 @@ public final class BaseDados {
     }
 
     public void gravarClassificacao(String envioId, String versaoRegras, Classificacao cl) throws SQLException {
-        String sql = "INSERT INTO classificacoes (envio_id, versao_regras, bloqueante, pontuacao, selo, completude, "
-                + "valores, atualidade, consistencia, conformidade) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
-                + "ON CONFLICT (envio_id) DO NOTHING";
+        String sql = "INSERT INTO classificacoes (envio_id, versao_regras, bloqueante, pontuacao, selo, indicacao_nap, "
+                + "completude, valores, atualidade, consistencia, conformidade, regularidade) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (envio_id) DO NOTHING";
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, envioId);
             ps.setString(2, versaoRegras);
             ps.setBoolean(3, cl.bloqueante());
             ps.setInt(4, cl.pontuacao());
             ps.setString(5, cl.selo() == null ? null : cl.selo().name());
-            int i = 6;
-            for (Dimensao d : Dimensao.values()) {
+            ps.setBoolean(6, cl.indicacaoNap());
+            int i = 7;
+            for (Dimensao d : Dimensao.values()) { // pela ordem do enumerado: completude ... regularidade
                 ps.setInt(i++, cl.porDimensao().getOrDefault(d, 0));
             }
             ps.executeUpdate();
@@ -248,33 +311,116 @@ public final class BaseDados {
 
     /** Selo e pontuação atuais do dataset: ao contrário dos resultados, mudam com o tempo. */
     public void atualizarCatalogo(String dataset, String envioId, Classificacao cl) throws SQLException {
-        String sql = "INSERT INTO catalogo (dataset, ultimo_envio, selo, pontuacao, atualizado_em) "
-                + "VALUES (?, ?, ?, ?, now()) ON CONFLICT (dataset) DO UPDATE SET ultimo_envio = EXCLUDED.ultimo_envio, "
-                + "selo = EXCLUDED.selo, pontuacao = EXCLUDED.pontuacao, atualizado_em = now()";
+        String sql = "INSERT INTO catalogo (dataset, ultimo_envio, selo, pontuacao, indicacao_nap, atualizado_em) "
+                + "VALUES (?, ?, ?, ?, ?, now()) ON CONFLICT (dataset) DO UPDATE SET ultimo_envio = EXCLUDED.ultimo_envio, "
+                + "selo = EXCLUDED.selo, pontuacao = EXCLUDED.pontuacao, indicacao_nap = EXCLUDED.indicacao_nap, "
+                + "atualizado_em = now() "
+                // uma mensagem repetida de um envio antigo não apaga o selo de um envio mais recente
+                + "WHERE catalogo.ultimo_envio IS NULL OR (SELECT recebido_em FROM envios WHERE id = EXCLUDED.ultimo_envio) "
+                + ">= (SELECT recebido_em FROM envios WHERE id = catalogo.ultimo_envio)";
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, dataset);
             ps.setString(2, envioId);
             ps.setString(3, cl.selo().name());
             ps.setInt(4, cl.pontuacao());
+            ps.setBoolean(5, cl.indicacaoNap());
             ps.executeUpdate();
+        }
+    }
+
+    /** RN07: a licença do dataset, nos metadados do Catálogo de datasets. Vazio se não estiver definida. */
+    public Optional<String> licencaDoDataset(String dataset) throws SQLException {
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
+                "SELECT licenca FROM catalogo WHERE dataset = ?")) {
+            ps.setString(1, dataset);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return Optional.empty();
+                }
+                String l = rs.getString(1);
+                return l == null || l.isBlank() ? Optional.empty() : Optional.of(l);
+            }
         }
     }
 
     // ---------------------------------------------------------------- {UC5.1.d} Registo de alertas
 
-    public long registarAlerta(String envioId, String fonte, String dataset, boolean bloqueante, String motivo)
-            throws SQLException {
-        String sql = "INSERT INTO alertas (envio_id, fonte, dataset, tipo, motivo) VALUES (?, ?, ?, ?, ?)";
-        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-            ps.setString(1, envioId);
-            ps.setString(2, fonte);
-            ps.setString(3, dataset);
-            ps.setString(4, bloqueante ? "FALHA_BLOQUEANTE" : "SELO_BAIXO");
-            ps.setString(5, motivo);
-            ps.executeUpdate();
-            try (ResultSet rs = ps.getGeneratedKeys()) {
-                rs.next();
-                return rs.getLong(1);
+    /**
+     * UC5.1 Gerar alerta. Devolve o identificador do alerta novo, que tem de ser notificado (UC5.2), ou vazio se
+     * não há nada a notificar:
+     * <ul>
+     *   <li>a mesma mensagem chegou outra vez (este envio já deu origem a um alerta deste tipo): nada muda;</li>
+     *   <li>já existe um alerta aberto para o mesmo problema do mesmo dataset, aberto há menos de 24 horas: a
+     *   ocorrência é acrescentada a esse alerta, sem nova notificação (UC5.1, fluxo 2a).</li>
+     * </ul>
+     *
+     * @param chave o que identifica "o mesmo problema" (o tipo e, numa rejeição, o motivo)
+     */
+    public Optional<Long> registarAlerta(String envioId, String fonte, String dataset, String tipo, String gravidade,
+                                         String chave, String motivo) throws SQLException {
+        try (Connection c = ligar()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = c.prepareStatement(
+                        "SELECT 1 FROM ocorrencias_alerta WHERE envio_id = ? AND tipo = ?")) {
+                    ps.setString(1, envioId);
+                    ps.setString(2, tipo);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            c.rollback();
+                            return Optional.empty(); // mensagem repetida
+                        }
+                    }
+                }
+                Long existente = null;
+                try (PreparedStatement ps = c.prepareStatement("SELECT id FROM alertas WHERE dataset = ? AND chave = ? "
+                        + "AND estado = 'aberto' AND criado_em > now() - interval '24 hours' ORDER BY id DESC LIMIT 1 "
+                        + "FOR UPDATE")) {
+                    ps.setString(1, dataset);
+                    ps.setString(2, chave);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            existente = rs.getLong(1);
+                        }
+                    }
+                }
+                long id;
+                if (existente != null) {
+                    id = existente;
+                    try (PreparedStatement ps = c.prepareStatement("UPDATE alertas SET ocorrencias = ocorrencias + 1, "
+                            + "ultima_ocorrencia_em = now() WHERE id = ?")) {
+                        ps.setLong(1, id);
+                        ps.executeUpdate();
+                    }
+                } else {
+                    try (PreparedStatement ps = c.prepareStatement("INSERT INTO alertas (envio_id, fonte, dataset, tipo, "
+                            + "gravidade, chave, motivo) VALUES (?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
+                        ps.setString(1, envioId);
+                        ps.setString(2, fonte);
+                        ps.setString(3, dataset);
+                        ps.setString(4, tipo);
+                        ps.setString(5, gravidade);
+                        ps.setString(6, chave);
+                        ps.setString(7, motivo);
+                        ps.executeUpdate();
+                        try (ResultSet rs = ps.getGeneratedKeys()) {
+                            rs.next();
+                            id = rs.getLong(1);
+                        }
+                    }
+                }
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO ocorrencias_alerta (alerta_id, envio_id, tipo) VALUES (?, ?, ?)")) {
+                    ps.setLong(1, id);
+                    ps.setString(2, envioId);
+                    ps.setString(3, tipo);
+                    ps.executeUpdate();
+                }
+                c.commit();
+                return existente == null ? Optional.of(id) : Optional.empty();
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
             }
         }
     }
@@ -314,7 +460,8 @@ public final class BaseDados {
                 }
             }
             try (PreparedStatement ps = c.prepareStatement("SELECT bloqueante, pontuacao, selo, completude, valores, "
-                    + "atualidade, consistencia, conformidade, versao_regras FROM classificacoes WHERE envio_id = ?")) {
+                    + "atualidade, consistencia, conformidade, versao_regras, regularidade, indicacao_nap "
+                    + "FROM classificacoes WHERE envio_id = ?")) {
                 ps.setString(1, id);
                 try (ResultSet rs = ps.executeQuery()) {
                     if (rs.next()) {
@@ -328,8 +475,10 @@ public final class BaseDados {
                         dims.put("atualidade", rs.getInt(6));
                         dims.put("consistencia", rs.getInt(7));
                         dims.put("conformidade", rs.getInt(8));
+                        dims.put("regularidade", rs.getInt(10));
                         cl.put("porDimensao", dims);
                         cl.put("versaoRegras", rs.getString(9));
+                        cl.put("indicacaoNap", rs.getBoolean(11));
                         r.put("classificacao", cl);
                     }
                 }
@@ -373,7 +522,7 @@ public final class BaseDados {
     /** Últimos envios, com o selo e a pontuação (UC6.2 Consultar histórico de envios). */
     public List<Map<String, Object>> listarEnvios(int limite) throws SQLException {
         String sql = "SELECT e.id, e.fonte, e.dataset, e.formato, e.nome_ficheiro, e.tamanho, e.estado, e.recebido_em, "
-                + "e.atualizado_em, c.bloqueante, c.pontuacao, c.selo, v.falhas FROM envios e "
+                + "e.atualizado_em, c.bloqueante, c.pontuacao, c.selo, v.falhas, c.indicacao_nap FROM envios e "
                 + "LEFT JOIN classificacoes c ON c.envio_id = e.id LEFT JOIN validacoes v ON v.envio_id = e.id "
                 + "ORDER BY e.recebido_em DESC LIMIT ?";
         List<Map<String, Object>> out = new ArrayList<>();
@@ -396,6 +545,7 @@ public final class BaseDados {
                     m.put("pontuacao", rs.getObject(11) == null ? null : rs.getInt(11));
                     m.put("selo", rs.getString(12));
                     m.put("falhas", rs.getObject(13) == null ? null : rs.getInt(13));
+                    m.put("indicacaoNap", rs.getObject(14) == null ? null : rs.getBoolean(14));
                     out.add(m);
                 }
             }
@@ -405,8 +555,9 @@ public final class BaseDados {
 
     /** Selo e pontuação atuais de cada dataset ({UC1.1.d} Catálogo de datasets). */
     public List<Map<String, Object>> listarCatalogo() throws SQLException {
-        String sql = "SELECT k.dataset, f.nome, k.selo, k.pontuacao, k.atualizado_em, k.ultimo_envio FROM catalogo k "
-                + "LEFT JOIN fontes f ON f.dataset = k.dataset ORDER BY k.dataset";
+        String sql = "SELECT k.dataset, f.nome, k.selo, k.pontuacao, k.atualizado_em, k.ultimo_envio, k.licenca, "
+                + "k.indicacao_nap FROM catalogo k LEFT JOIN fontes f ON f.dataset = k.dataset WHERE k.selo IS NOT NULL "
+                + "ORDER BY k.dataset";
         List<Map<String, Object>> out = new ArrayList<>();
         try (Connection c = ligar(); Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
@@ -417,6 +568,8 @@ public final class BaseDados {
                 m.put("pontuacao", rs.getInt(4));
                 m.put("atualizadoEm", String.valueOf(rs.getTimestamp(5).toInstant()));
                 m.put("ultimoEnvio", rs.getString(6));
+                m.put("licenca", rs.getString(7));
+                m.put("indicacaoNap", rs.getBoolean(8));
                 out.add(m);
             }
         }
@@ -441,7 +594,8 @@ public final class BaseDados {
 
     /** Últimos avisos enviados aos publicadores. */
     public List<Map<String, Object>> listarAvisos(int limite) throws SQLException {
-        String sql = "SELECT v.id, a.tipo, a.envio_id, a.dataset, v.destinatario, v.texto, v.enviado_em FROM avisos v "
+        String sql = "SELECT v.id, a.tipo, a.envio_id, a.dataset, v.destinatario, v.texto, v.enviado_em, a.gravidade, "
+                + "a.ocorrencias FROM avisos v "
                 + "JOIN alertas a ON a.id = v.alerta_id WHERE v.canal = 'email' ORDER BY v.id DESC LIMIT ?";
         List<Map<String, Object>> out = new ArrayList<>();
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -456,6 +610,8 @@ public final class BaseDados {
                     m.put("destinatario", rs.getString(5));
                     m.put("texto", rs.getString(6));
                     m.put("enviadoEm", String.valueOf(rs.getTimestamp(7).toInstant()));
+                    m.put("gravidade", rs.getString(8));
+                    m.put("ocorrencias", rs.getInt(9));
                     out.add(m);
                 }
             }

@@ -1,35 +1,131 @@
 package pt.uminho.mapq.avaliacao.gtfs;
 
+import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.Reader;
 import java.nio.charset.StandardCharsets;
+import java.util.AbstractList;
+import java.util.AbstractMap;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
  * Um feed GTFS lido de um ZIP: cada ficheiro .txt é uma tabela com cabeçalho e linhas.
  * É só leitura: as verificações consultam o feed e não o alteram.
+ *
+ * Pensado para ficheiros grandes (RNF07: GTFS de 50 MB). Cada ficheiro é lido aos poucos, sem o carregar
+ * inteiro como texto; cada linha fica guardada como um vetor de valores, e os valores repetidos (ids de
+ * paragens e viagens, horas) são guardados uma só vez. Um ZIP que, descomprimido, passe do limite é recusado
+ * com {@link DemasiadoGrande}, em vez de esgotar a memória do nó de validação.
  */
 public final class FeedGtfs {
 
+    /** Limite do conteúdo descomprimido de um feed (protege o nó de validação de "bombas ZIP"). */
+    public static final long MAX_DESCOMPRIMIDO = 2_000_000_000L;
+    /** A partir daqui deixa de se partilhar valores repetidos, para o próprio índice não crescer sem fim. */
+    private static final int MAX_VALORES_PARTILHADOS = 2_000_000;
+
+    /** O feed passa do tamanho que o nó de validação consegue tratar. */
+    public static final class DemasiadoGrande extends IOException {
+        public DemasiadoGrande(String msg) {
+            super(msg);
+        }
+    }
+
     /** Uma tabela GTFS. A linha 2 do ficheiro é a primeira linha de dados (a 1 é o cabeçalho). */
-    public record Tabela(String nome, List<String> colunas, List<Map<String, String>> linhas) {
+    public static final class Tabela {
+        private final String nome;
+        private final List<String> colunas;
+        private final Map<String, Integer> indice;
+        private final List<String[]> registos;
+        private final List<Map<String, String>> linhas;
+
+        Tabela(String nome, List<String> colunas, List<String[]> registos) {
+            this.nome = nome;
+            this.colunas = List.copyOf(colunas);
+            this.indice = new HashMap<>();
+            for (int i = 0; i < this.colunas.size(); i++) {
+                indice.putIfAbsent(this.colunas.get(i), i);
+            }
+            this.registos = registos;
+            this.linhas = new AbstractList<>() {
+                @Override
+                public Map<String, String> get(int i) {
+                    return new Linha(registos.get(i));
+                }
+
+                @Override
+                public int size() {
+                    return registos.size();
+                }
+            };
+        }
+
+        public String nome() {
+            return nome;
+        }
+
+        public List<String> colunas() {
+            return colunas;
+        }
+
+        /** As linhas de dados, cada uma vista como coluna → valor (os valores vêm sem espaços à volta). */
+        public List<Map<String, String>> linhas() {
+            return linhas;
+        }
 
         public boolean temColuna(String coluna) {
-            return colunas.contains(coluna);
+            return indice.containsKey(coluna);
         }
 
         /** Número da linha no ficheiro original para o índice da lista de linhas. */
         public static int linhaNoFicheiro(int indice) {
             return indice + 2;
+        }
+
+        /** Vista de uma linha como mapa, sem copiar os valores. Colunas a mais na linha são ignoradas. */
+        private final class Linha extends AbstractMap<String, String> {
+            private final String[] valores;
+
+            Linha(String[] valores) {
+                this.valores = valores;
+            }
+
+            @Override
+            public String get(Object coluna) {
+                Integer i = indice.get(coluna);
+                if (i == null) {
+                    return null;
+                }
+                return i < valores.length ? valores[i] : "";
+            }
+
+            @Override
+            public boolean containsKey(Object coluna) {
+                return indice.containsKey(coluna);
+            }
+
+            @Override
+            public Set<Map.Entry<String, String>> entrySet() {
+                Set<Map.Entry<String, String>> s = new LinkedHashSet<>();
+                for (Map.Entry<String, Integer> e : indice.entrySet()) {
+                    s.add(new SimpleImmutableEntry<>(e.getKey(), get(e.getKey())));
+                }
+                return s;
+            }
         }
     }
 
@@ -39,11 +135,19 @@ public final class FeedGtfs {
         this.tabelas = tabelas;
     }
 
-    /** @throws IOException se o ficheiro não for um ZIP legível */
+    /**
+     * @throws DemasiadoGrande se o conteúdo descomprimido passar de {@link #MAX_DESCOMPRIMIDO}
+     * @throws IOException     se o ficheiro não for um ZIP legível
+     */
     public static FeedGtfs ler(byte[] zip) throws IOException {
+        return ler(zip, MAX_DESCOMPRIMIDO);
+    }
+
+    static FeedGtfs ler(byte[] zip, long maxDescomprimido) throws IOException {
         Map<String, Tabela> tabelas = new LinkedHashMap<>();
         boolean algumaEntrada = false;
         try (ZipInputStream in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.UTF_8)) {
+            Contador contador = new Contador(in, maxDescomprimido);
             ZipEntry e;
             while ((e = in.getNextEntry()) != null) {
                 algumaEntrada = true;
@@ -59,9 +163,9 @@ public final class FeedGtfs {
                 if (!nome.endsWith(".txt")) {
                     continue;
                 }
-                ByteArrayOutputStream buf = new ByteArrayOutputStream();
-                in.transferTo(buf);
-                tabelas.put(nome, lerCsv(nome, buf.toString(StandardCharsets.UTF_8)));
+                // o leitor não é fechado aqui: fechá-lo fecharia o ZIP inteiro
+                Reader leitor = new BufferedReader(new InputStreamReader(contador, StandardCharsets.UTF_8), 1 << 16);
+                tabelas.put(nome, lerCsv(nome, leitor));
             }
         }
         if (!algumaEntrada) {
@@ -83,51 +187,45 @@ public final class FeedGtfs {
         return t == null ? Collections.emptyList() : t.linhas();
     }
 
-    static Tabela lerCsv(String nome, String texto) {
-        if (texto.startsWith("﻿")) {
-            texto = texto.substring(1);
-        }
-        List<List<String>> registos = parseCsv(texto);
-        if (registos.isEmpty()) {
-            return new Tabela(nome, List.of(), List.of());
-        }
-        List<String> colunas = new ArrayList<>();
-        for (String c : registos.get(0)) {
-            colunas.add(c.trim());
-        }
-        List<Map<String, String>> linhas = new ArrayList<>();
-        for (int i = 1; i < registos.size(); i++) {
-            List<String> r = registos.get(i);
-            if (r.size() == 1 && r.get(0).isBlank()) {
-                continue;
-            }
-            Map<String, String> linha = new HashMap<>();
-            for (int j = 0; j < colunas.size(); j++) {
-                linha.put(colunas.get(j), j < r.size() ? r.get(j).trim() : "");
-            }
-            linhas.add(linha);
-        }
-        return new Tabela(nome, List.copyOf(colunas), linhas);
+    /** Lê uma tabela CSV a partir do texto (usado pelos testes). */
+    static Tabela lerCsv(String nome, String texto) throws IOException {
+        return lerCsv(nome, new java.io.StringReader(texto));
     }
 
-    /** CSV segundo a RFC 4180 (aspas, aspas duplicadas, quebras de linha dentro de aspas). */
-    static List<List<String>> parseCsv(String texto) {
-        List<List<String>> registos = new ArrayList<>();
+    /**
+     * Lê um CSV segundo a RFC 4180 (aspas, aspas duplicadas, quebras de linha dentro de aspas), registo a
+     * registo, sem carregar o ficheiro inteiro.
+     */
+    static Tabela lerCsv(String nome, Reader in) throws IOException {
+        Map<String, String> partilhados = new HashMap<>();
+        List<String> colunas = null;
+        List<String[]> registos = new ArrayList<>();
         List<String> atual = new ArrayList<>();
         StringBuilder campo = new StringBuilder();
         boolean aspas = false;
-        for (int i = 0; i < texto.length(); i++) {
-            char c = texto.charAt(i);
+        boolean inicio = true;
+        int c;
+        while ((c = in.read()) != -1) {
+            if (inicio) {
+                inicio = false;
+                if (c == '﻿') {
+                    continue; // marca BOM no início do ficheiro
+                }
+            }
             if (aspas) {
                 if (c == '"') {
-                    if (i + 1 < texto.length() && texto.charAt(i + 1) == '"') {
+                    in.mark(1);
+                    int seguinte = in.read();
+                    if (seguinte == '"') {
                         campo.append('"');
-                        i++;
                     } else {
                         aspas = false;
+                        if (seguinte != -1) {
+                            in.reset();
+                        }
                     }
                 } else {
-                    campo.append(c);
+                    campo.append((char) c);
                 }
             } else if (c == '"') {
                 aspas = true;
@@ -135,21 +233,95 @@ public final class FeedGtfs {
                 atual.add(campo.toString());
                 campo.setLength(0);
             } else if (c == '\n' || c == '\r') {
-                if (c == '\r' && i + 1 < texto.length() && texto.charAt(i + 1) == '\n') {
-                    i++;
+                if (c == '\r') {
+                    in.mark(1);
+                    int seguinte = in.read();
+                    if (seguinte != '\n' && seguinte != -1) {
+                        in.reset();
+                    }
                 }
                 atual.add(campo.toString());
                 campo.setLength(0);
-                registos.add(atual);
+                colunas = guardar(atual, colunas, registos, partilhados);
                 atual = new ArrayList<>();
             } else {
-                campo.append(c);
+                campo.append((char) c);
             }
         }
         if (campo.length() > 0 || !atual.isEmpty()) {
             atual.add(campo.toString());
-            registos.add(atual);
+            colunas = guardar(atual, colunas, registos, partilhados);
         }
-        return registos;
+        return new Tabela(nome, colunas == null ? List.of() : colunas, registos);
+    }
+
+    /** Guarda um registo: o primeiro é o cabeçalho; as linhas vazias são ignoradas. Devolve as colunas. */
+    private static List<String> guardar(List<String> registo, List<String> colunas, List<String[]> registos,
+                                        Map<String, String> partilhados) {
+        if (colunas == null) {
+            List<String> cab = new ArrayList<>();
+            for (String s : registo) {
+                cab.add(s.trim());
+            }
+            return cab;
+        }
+        if (registo.size() == 1 && registo.get(0).isBlank()) {
+            return colunas;
+        }
+        int n = Math.min(registo.size(), colunas.size());
+        String[] valores = new String[n];
+        for (int j = 0; j < n; j++) {
+            String v = registo.get(j).trim();
+            String ja = partilhados.get(v);
+            if (ja != null) {
+                v = ja;
+            } else if (partilhados.size() < MAX_VALORES_PARTILHADOS) {
+                partilhados.put(v, v);
+            }
+            valores[j] = v;
+        }
+        registos.add(valores);
+        return colunas;
+    }
+
+    /** Conta os bytes descomprimidos lidos do ZIP e para quando passam do limite. */
+    private static final class Contador extends FilterInputStream {
+        private final long max;
+        private long lidos;
+
+        Contador(InputStream in, long max) {
+            super(in);
+            this.max = max;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = super.read();
+            if (b >= 0) {
+                somar(1);
+            }
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            int n = super.read(b, off, len);
+            if (n > 0) {
+                somar(n);
+            }
+            return n;
+        }
+
+        @Override
+        public void close() {
+            // o ZIP é fechado por quem o abriu
+        }
+
+        private void somar(long n) throws DemasiadoGrande {
+            lidos += n;
+            if (lidos > max) {
+                throw new DemasiadoGrande("O feed descomprimido passa de " + (max / 1_000_000) + " MB");
+            }
+        }
     }
 }

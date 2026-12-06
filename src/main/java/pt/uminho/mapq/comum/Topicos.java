@@ -14,16 +14,19 @@ public final class Topicos {
     public static final String VALIDADOS = "validados";
     public static final String PRONTOS_A_PUBLICAR = "prontos-a-publicar";
     public static final String FALHAS = "falhas";
-    /** Pedidos de aviso por email, do Gestor de alertas (F6) para o Notificador (F7). */
-    public static final String PEDIDOS_DE_EMAIL = "pedidos-de-email";
+    /** Mensagens que nenhum filter consegue ler, com o motivo (DC6); guardadas 30 dias, sem tratamento automático. */
+    public static final String REJEITADOS = "rejeitados";
 
     private Topicos() {
     }
 
     /**
      * Consumidor de um tópico. Todas as réplicas de um nó usam o mesmo grupo, por isso cada mensagem é tratada
-     * por uma só réplica (DC9). Com breakOnFirstError, uma mensagem que falha não é dada como lida: é tratada de
-     * novo, e nenhum envio se perde (RNF05).
+     * por uma só réplica (DC9). Com breakOnFirstError, uma mensagem cujo tratamento falha não é dada como lida e
+     * volta a ser tratada, e nenhum envio se perde (RNF05). Isto só deve acontecer com falhas passageiras (base de
+     * dados, armazenamento ou Kafka em baixo): cada rota trata as falhas permanentes (uma mensagem ilegível, um
+     * ficheiro que rebenta o validador) e dá a mensagem como lida, para não parar as seguintes (RNF19). Ver
+     * {@link ErrosPassageiros}.
      */
     public static String consumir(String topico, String grupo) {
         return consumir(topico, grupo, "maxPollRecords=5");

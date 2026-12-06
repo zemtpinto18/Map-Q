@@ -1,6 +1,7 @@
 package pt.uminho.mapq.comum;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -61,16 +62,19 @@ public final class ArmazenamentoS3 extends ArmazenamentoObjetos {
     public byte[] ler(String referencia) throws IOException {
         String inicio = PREFIXO + contentor + "/";
         if (referencia == null || !referencia.startsWith(inicio)) {
-            throw new IOException("Referência inválida: " + referencia);
+            throw new NoSuchFileException(String.valueOf(referencia), null, "referência inválida");
         }
         String chave = referencia.substring(inicio.length());
         if (!chave.matches("envios/[A-Za-z0-9-]+/[A-Za-z0-9._-]+")) {
-            throw new IOException("Referência fora do arquivo: " + referencia);
+            throw new NoSuchFileException(referencia, null, "referência fora do arquivo");
         }
         HttpResponse<byte[]> r = pedido("GET", "/" + contentor + "/" + chave, new byte[0]);
+        if (r.statusCode() == 404) {
+            // permanente: o ficheiro não existe, tentar de novo não adianta (ver ErrosPassageiros)
+            throw new NoSuchFileException(referencia, null, "não existe no armazenamento de objetos");
+        }
         if (r.statusCode() != 200) {
-            throw new IOException("Ficheiro não encontrado no armazenamento de objetos (HTTP " + r.statusCode() + "): "
-                    + referencia);
+            throw new IOException("O armazenamento de objetos respondeu HTTP " + r.statusCode() + " ao ler " + referencia);
         }
         return r.body();
     }

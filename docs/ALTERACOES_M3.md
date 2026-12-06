@@ -1,0 +1,163 @@
+# Alterações ao código do C1 (revisão de 6 de dezembro de 2026)
+
+Revisão do código do cenário C1 contra o que ficou decidido no M1 (casos de uso e regras de negócio) e no M2
+(arquitetura, decisões de conceção, Pipes and Filters, Reactive Manifesto). Cada alteração diz **o que mudou**,
+**porquê** e **onde**.
+
+Para correr a versão nova é preciso apagar os dados antigos uma vez, porque o esquema da base de dados mudou:
+
+```bash
+docker compose down -v
+docker compose up --build
+```
+
+---
+
+## 1. Regras de negócio: o selo passa a seguir o M1
+
+**1.1 O selo segue as RN01 a RN05, e não limiares de pontuação.**
+- *Antes*: o selo vinha da pontuação (Bom a partir de 85, Aceitável a partir de 60, Fraco abaixo).
+- *Agora*: segue a ordem da secção 7.5 do M1: Bloqueante → rejeitado (RN05); calendário expirado → Desatualizado
+  (RN01); alguma falha Importante → Fraco (RN04); só Avisos → Aceitável (RN03); sem falhas → Bom (RN02).
+- *Porquê*: é o que está no M1. Com a regra antiga, o `gtfs-com-falhas.zip` (linhas, viagens e paragens
+  inexistentes) ficava Aceitável; agora fica Fraco.
+- *Onde*: `avaliacao/ClassificadorQualidade.java`.
+
+**1.2 As gravidades têm os nomes do M1.**
+- *Antes*: Bloqueante, **Erro** e Aviso. *Agora*: Bloqueante, **Importante** e Aviso (Tabela 26 do M1).
+- Duas regras mudaram de gravidade para bater com o M1: paragem fora do território (V02) passa de Aviso a
+  Importante ("Coordenadas fora da região" é o exemplo de Importante na Tabela 26); identificador repetido (K06)
+  passa de Erro a Aviso (UC2.4, fluxo 2a: registos duplicados são Aviso). Acrescentou-se K08, horário repetido
+  (Aviso), que é o exemplo do percurso do C1 no M2.
+- *Onde*: `avaliacao/Falha.java` e `avaliacao/gtfs/Verificacao*.java`.
+
+**1.3 Indicação para o NAP segundo a RN06.**
+- *Antes*: indicado para o NAP quando a conformidade tinha 100 pontos.
+- *Agora*: indicado só com selo Bom ou Aceitável (RN06). Fraco e Desatualizado são publicados, mas sem NAP, e o
+  publicador é avisado.
+- *Onde*: `ClassificadorQualidade.java`.
+
+**1.4 Sexta dimensão: regularidade de envio (RN11).**
+- *Antes*: a pontuação era a média de cinco dimensões.
+- *Agora*: são seis, como na RN11. A regularidade vem do histórico do dataset: 100 se o envio anterior foi há 30
+  dias ou menos (RN08), menos 25 por cada 30 dias de atraso. Conta para a pontuação, mas não é uma falha, por
+  isso não mexe no selo.
+- *Onde*: `ClassificadorQualidade.java`; `BaseDados.diasDesdeEnvioAnterior`.
+
+**1.5 Calendário expirado: atualidade a 0.**
+- *Antes*: um GTFS expirado ficava Desatualizado com 95 pontos, o que parecia contraditório.
+- *Agora*: dados que já não estão em vigor têm atualidade 0; a pontuação desce para cerca de 83. O selo
+  continua Desatualizado pela RN01.
+
+**1.6 Licença do dataset (RN07, UC2.5 passo 2).**
+- *Antes*: não era verificada.
+- *Agora*: a ficha de cada dataset no Catálogo tem a licença; sem licença há uma falha Importante (F06). Para a
+  demonstração há uma fonte nova, a Câmara Municipal de Guimarães (`cmg`), com um dataset sem licença.
+- *Onde*: `RotasValidacao.verificarLicenca`; tabela `catalogo` em `db/schema.sql`.
+
+**1.7 Aviso preventivo quando o calendário está a expirar (RN10).**
+- *Antes*: ficava só como Aviso no relatório. *Agora*: também avisa o publicador (UC5.0).
+- *Onde*: `RotasClassificacao.java` e `Mensagens.FalhaDeQualidade.validadeAExpirar`.
+
+**1.8 A classificação usa as mesmas regras com que o envio foi validado (RNF06).** Se as regras mudarem entre a
+validação e a classificação, o resultado não muda. *Onde*: `BaseDados.regras(versao)`.
+
+---
+
+## 2. Robustez: uma falha não para o pipeline
+
+**2.1 Falhas passageiras e permanentes.**
+- *Antes*: todas as rotas usavam `breakOnFirstError`. Qualquer mensagem que falhasse sempre (JSON estragado,
+  ficheiro que já não está no armazenamento, um validador que rebenta) voltava ao tópico para sempre e **parava
+  todos os envios seguintes da mesma partição**. Isto ia contra o RNF19, a DC6 e a Tabela 30 do M2.
+- *Agora*: cada rota tem um `doTry`/`doCatch` que separa os dois casos (`comum/ErrosPassageiros.java`):
+  - **passageira** (base de dados, armazenamento ou outro nó em baixo): a mensagem volta ao tópico e é tratada
+    quando o serviço voltar (RNF05). Foi isto que o `breakOnFirstError` sempre fez bem;
+  - **permanente**, num envio que se consegue identificar: o envio é **rejeitado com a falha P01** ("não foi
+    possível validar o ficheiro"), como qualquer rejeição (RN05), e o publicador é avisado. É o que tínhamos
+    pensado para o C1: um problema com o ficheiro acaba num envio rejeitado;
+  - **permanente**, numa mensagem que nem se consegue ler: vai para o tópico **`rejeitados`**, com o motivo,
+    guardada 30 dias (M2, Tabela 28).
+- *Onde*: `RotasValidacao`, `RotasClassificacao`, `RotasPublicacao`, `RotasAlertas`.
+
+**2.2 Ficheiros grandes (RNF07: GTFS de 50 MB).**
+- *Antes*: o ficheiro era convertido inteiro em texto e cada linha num mapa. Um GTFS de 52 MB, com 5 milhões de
+  horários, **esgotava a memória mesmo com 2 GB** (o nó tinha 128 MB) e, pelo ponto anterior, encravava a
+  partição.
+- *Agora*: cada ficheiro é lido aos poucos, cada linha é guardada como um vetor e os valores repetidos são
+  guardados uma vez. O mesmo GTFS de 52 MB valida-se em cerca de 17 segundos com cerca de 330 MB. O nó de
+  validação passou a ter 768 MB, e o de receção 384 MB (recebe ficheiros até 100 MB). Um ZIP que, descomprimido,
+  passe de 2 GB é rejeitado (P02), em vez de rebentar o nó.
+- *Onde*: `avaliacao/gtfs/FeedGtfs.java`; `docker-compose.yml`.
+
+**2.3 Alertas sem duplicados (UC5.1, fluxo 2a; desafio 4 da TP10).**
+- *Antes*: uma mensagem repetida no tópico `falhas` criava outro alerta e outro email; o mesmo problema repetido
+  avisava sempre.
+- *Agora*: uma mensagem repetida não faz nada; o mesmo problema do mesmo dataset, com um alerta aberto há menos de
+  24 horas, junta-se a esse alerta (conta as ocorrências), sem novo email, como diz o UC5.1.
+- *Onde*: `BaseDados.registarAlerta`; tabelas `alertas` e `ocorrencias_alerta`.
+
+**2.4 Receção: tamanho máximo, tentativas registadas e Kafka em baixo.**
+- Ficheiro acima de 100 MB recusado com 413 (UC1.1, fluxo 4b).
+- Todas as tentativas recusadas ficam registadas, com o motivo (RFT03; UC1.2 2a e UC1.3 2a): tabela
+  `tentativas_recusadas`.
+- *Antes*: se o Kafka não aceitasse a mensagem depois de o envio estar registado, o operador recebia 503, mas o
+  envio ficava "em validação" para sempre. *Agora*: fica rejeitado, com o motivo, e o operador é avisado para
+  repetir (UC1.4, fluxo 1a).
+- *Onde*: `rececao/RotasRececao.java`.
+
+**2.5 O catálogo não volta atrás.** Uma mensagem repetida de um envio antigo já não substitui o selo de um envio
+mais recente do mesmo dataset. *Onde*: `BaseDados.atualizarCatalogo`.
+
+---
+
+## 3. Coerência com o M2
+
+**3.1 F6 → F7 sem tópico, como no M2.**
+- *Antes*: usava o tópico `pedidos-de-email`, que no M2 (Tabela 28) é do Gestor de contas e acessos (instruções
+  de acesso de utilizadores novos); a Tabela 33 diz que F6 → F7 é "uma mensagem assíncrona dentro do nó de
+  alertas, sem tópico".
+- *Agora*: fila assíncrona em memória dentro do nó (`seda` do Camel). Se o registo do aviso falhar, repete com
+  espera crescente (UC5.2, fluxo 2a).
+- *Onde*: `alertas/RotasAlertas.java`.
+
+**3.2 Publicação em dois passos e o estado "a aguardar metadados" (UC2.6.2).**
+- *Antes*: uma só chamada ao CKAN, com uma ligação interna para o ficheiro (que o portal não conseguia abrir), e
+  sem o estado "a aguardar metadados" do glossário do M2.
+- *Agora*: (1) publica a nova versão, com a ligação pública para o ficheiro original (`/api/envios/{id}/ficheiro`);
+  (2) atualiza os metadados com o selo, a pontuação e a indicação NAP. Se o portal falhar no passo 1, o envio
+  fica "a aguardar publicação"; se falhar só no passo 2, "a aguardar metadados" (fluxo 3a). Só se repete o passo
+  que falhou. O simulador do CKAN tem as duas ações e um interruptor só para os metadados.
+- *Onde*: `publicacao/RotasPublicacao.java`, `ckan/RotasCkanSimulado.java`, `comum/EstadoEnvio.java`.
+
+**3.3 Partições para a elasticidade do M2.**
+- *Antes*: 6 partições, o que limitava o nó de validação a 6 réplicas úteis (cada partição é lida por uma só
+  réplica). O M2 diz de 2 a 10.
+- *Agora*: 12 partições. *Onde*: `docker-compose.yml`.
+
+**3.4 Ordem no S1 (decisão mantida).** O "202 Aceite" continua a ser dado só depois de o Kafka confirmar a
+mensagem `envioRegistado`. No diagrama S1 o 202 vem antes da mensagem 8; aqui vem logo depois, porque assim um
+envio aceite nunca se perde (RNF05). O tempo de resposta continua abaixo dos 2 segundos (RNF17). É um
+refinamento a explicar no relatório do M3.
+
+---
+
+## 4. Outros
+
+- **Docker**: os nós deixaram de partilhar o nome de imagem `mapq:m3`, que fazia o `docker compose up --build`
+  falhar com "image already exists". Agora basta `docker compose up --build`.
+- **Scripts no Windows**: o `.gitattributes` obriga os `.sh` a terem fim de linha Unix, para correrem no Git Bash.
+  O `carga.sh` usava um serviço `kafka` que não existe (é `kafka-1`).
+- **`demo.sh`**: novos passos para cada regra e cenário de falha (ver o README).
+- **Interface web**: só o necessário para os comportamentos novos (estado "a aguardar metadados", gravidade
+  Importante, dimensão regularidade, indicação NAP, tipos de aviso e o exemplo sem licença). O resto da página
+  fica para depois.
+- **Testes**: novos testes para cada regra do selo, a regularidade, o NAP, a leitura do GTFS e as falhas
+  passageiras e permanentes.
+
+## O que continua fora (simplificações assumidas)
+
+- Escalamento de alertas (UC5.3) e alerta de dataset sem envios há 30 dias (RN08): precisam do nó de tarefas
+  periódicas, que é de outros cenários.
+- Regras por tipo de dataset (UC1.3, passo 3): há um só conjunto de regras ativo.
+- Email real por SMTP e HTTPS: simulados numa demonstração local.

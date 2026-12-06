@@ -51,18 +51,92 @@ public final class Mensagens {
         }
     }
 
+    /**
+     * Problemas que o Classificador entrega ao Gestor de alertas pelo tópico falhas (UC5.0). Os três primeiros são
+     * o ponto de extensão "Falha de validação" do UC2.6.1; o último é o aviso preventivo da RN10.
+     */
+    public enum Problema {
+        /** RN05: falha bloqueante, o envio é rejeitado e não é publicado. */
+        ENVIO_REJEITADO("Bloqueante"),
+        /** RN04 e RN06: publicado com selo Fraco, sem indicação para o NAP. */
+        SELO_FRACO("Importante"),
+        /** RN01 e RN06: publicado com selo Desatualizado, sem indicação para o NAP. */
+        SELO_DESATUALIZADO("Importante"),
+        /** RN10: o calendário expira nos próximos dias. */
+        VALIDADE_A_EXPIRAR("Aviso");
+
+        private final String gravidade;
+
+        Problema(String gravidade) {
+            this.gravidade = gravidade;
+        }
+
+        /** Gravidade do alerta (UC5.1, passo 2). */
+        public String gravidade() {
+            return gravidade;
+        }
+    }
+
     /** Tópico falhas: F3, F4 (e o Monitor, no C2) → F6 Gerar alerta (DC6). */
-    public record FalhaDeQualidade(String tipo, int versao, String id, String fonte, String dataset, String motivo,
-                                   boolean bloqueante, String selo, String detetadaEm) implements Mensagem {
-        public static FalhaDeQualidade bloqueante(ValidacaoConcluida v, String motivo) {
-            return new FalhaDeQualidade("falhaDeQualidade", 1, v.id(), v.fonte(), v.dataset(), motivo, true, null,
+    public record FalhaDeQualidade(String tipo, int versao, String id, String fonte, String dataset, String problema,
+                                   String motivo, boolean bloqueante, String selo, String detetadaEm) implements Mensagem {
+
+        public static FalhaDeQualidade rejeitado(ValidacaoConcluida v, String motivo) {
+            return new FalhaDeQualidade("falhaDeQualidade", 2, v.id(), v.fonte(), v.dataset(),
+                    Problema.ENVIO_REJEITADO.name(), motivo, true, null, Instant.now().toString());
+        }
+
+        public static FalhaDeQualidade seloComAviso(ValidacaoConcluida v, String selo, boolean desatualizado,
+                                                    int pontuacao) {
+            Problema p = desatualizado ? Problema.SELO_DESATUALIZADO : Problema.SELO_FRACO;
+            String motivo = "Publicado com selo " + selo + " (pontuação " + pontuacao + ") e sem indicação para o NAP"
+                    + (desatualizado ? ": o calendário já expirou (RN01, RN06)." : ": há falhas Importantes (RN04, RN06).");
+            return new FalhaDeQualidade("falhaDeQualidade", 2, v.id(), v.fonte(), v.dataset(), p.name(), motivo,
+                    false, selo, Instant.now().toString());
+        }
+
+        public static FalhaDeQualidade validadeAExpirar(ValidacaoConcluida v, String motivo) {
+            return new FalhaDeQualidade("falhaDeQualidade", 2, v.id(), v.fonte(), v.dataset(),
+                    Problema.VALIDADE_A_EXPIRAR.name(), motivo + " Envie uma nova versão a tempo (RN10).", false, null,
                     Instant.now().toString());
         }
 
-        public static FalhaDeQualidade seloComAviso(ValidacaoConcluida v, String selo, int pontuacao) {
-            return new FalhaDeQualidade("falhaDeQualidade", 1, v.id(), v.fonte(), v.dataset(),
-                    "Publicado com selo " + selo + " (pontuação " + pontuacao + "): convém corrigir as falhas (RN06)",
-                    false, selo, Instant.now().toString());
+        /** O problema como enumerado (mensagens antigas, sem o campo, são tratadas pelo campo bloqueante). */
+        public Problema problemaOuDeduzido() {
+            if (problema != null) {
+                return Problema.valueOf(problema);
+            }
+            return bloqueante ? Problema.ENVIO_REJEITADO : Problema.SELO_FRACO;
+        }
+    }
+
+    /**
+     * Tópico rejeitados (DC6, M2 Tabela 28): mensagens que nenhum filter consegue ler, com o motivo. Ficam guardadas
+     * 30 dias para diagnóstico pelo administrador do sistema, sem tratamento automático.
+     */
+    public record MensagemRejeitada(String tipo, int versao, String topicoOrigem, String filter, String motivo,
+                                    String conteudo, String rejeitadaEm) implements Mensagem {
+
+        /** Conteúdo guardado no máximo com este tamanho, para uma mensagem enorme não encher o tópico. */
+        static final int MAX_CONTEUDO = 10_000;
+
+        public static MensagemRejeitada de(String topicoOrigem, String filter, String motivo, String conteudo) {
+            String c = conteudo == null ? "" : conteudo;
+            if (c.length() > MAX_CONTEUDO) {
+                c = c.substring(0, MAX_CONTEUDO) + "… (cortado)";
+            }
+            return new MensagemRejeitada("mensagemRejeitada", 1, topicoOrigem, filter, motivo, c,
+                    Instant.now().toString());
+        }
+
+        @Override
+        public String dataset() {
+            return null;
+        }
+
+        @Override
+        public String chave() {
+            return topicoOrigem;
         }
     }
 }

@@ -58,6 +58,21 @@ public class RotasWeb extends RouteBuilder {
                     e.getMessage().setHeader(Exchange.CONTENT_TYPE, "application/octet-stream");
                     e.getMessage().setBody(dados);
                 });
+        // imagens da interface (ex.: o logótipo do cliente, Pentágono Urbano)
+        from("platform-http:/imagens/{nome}?httpMethodRestrict=GET").routeId("imagens")
+                .process(e -> {
+                    String nome = e.getIn().getHeader("nome", String.class);
+                    byte[] dados = nome != null && nome.matches("[a-z0-9-]+\\.(png|svg)")
+                            ? recursoBytes("/web/imagens/" + nome) : null;
+                    if (dados == null) {
+                        Json.responder(e, 404, Json.erro("Imagem não encontrada"));
+                        return;
+                    }
+                    e.getMessage().removeHeaders("*");
+                    e.getMessage().setHeader(Exchange.CONTENT_TYPE, nome.endsWith(".svg") ? "image/svg+xml" : "image/png");
+                    e.getMessage().setHeader("Cache-Control", "max-age=86400");
+                    e.getMessage().setBody(dados);
+                });
         // estado do Portal MAP simulado, pedido pelo servidor (a página não fala diretamente com o simulador)
         from("platform-http:/api/demo/portal?httpMethodRestrict=GET").routeId("demo-portal")
                 .process(e -> Json.responder(e, 200, Json.MAPPER.readValue(
@@ -67,6 +82,13 @@ public class RotasWeb extends RouteBuilder {
                     String valor = String.valueOf(Boolean.parseBoolean(e.getIn().getHeader("valor", "true", String.class)));
                     Json.responder(e, 200, Json.MAPPER.readValue(
                             pedirAoSimulador("POST", "/simulador/disponivel?valor=" + valor), Map.class));
+                });
+        // só a atualização dos metadados em baixo (UC2.6.2, fluxo 3a: "a aguardar metadados")
+        from("platform-http:/api/demo/portal/metadados?httpMethodRestrict=POST").routeId("demo-portal-metadados")
+                .process(e -> {
+                    String valor = String.valueOf(Boolean.parseBoolean(e.getIn().getHeader("valor", "true", String.class)));
+                    Json.responder(e, 200, Json.MAPPER.readValue(
+                            pedirAoSimulador("POST", "/simulador/metadados?valor=" + valor), Map.class));
                 });
 
     }

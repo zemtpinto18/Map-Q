@@ -22,6 +22,8 @@ import pt.uminho.mapq.avaliacao.ClassificadorQualidade;
 import pt.uminho.mapq.avaliacao.ClassificadorQualidade.Classificacao;
 import pt.uminho.mapq.avaliacao.ClassificadorQualidade.Selo;
 import pt.uminho.mapq.avaliacao.Falha;
+import pt.uminho.mapq.avaliacao.Falha.Dimensao;
+import pt.uminho.mapq.avaliacao.Falha.Gravidade;
 import pt.uminho.mapq.avaliacao.RegrasQualidade;
 import pt.uminho.mapq.avaliacao.gtfs.FeedGtfs;
 import pt.uminho.mapq.avaliacao.gtfs.VerificacaoAtualidade;
@@ -81,17 +83,18 @@ class NucleoTest {
     @Test
     void feedValidoTemSeloBom() throws Exception {
         List<Falha> falhas = validar(feedValido());
-        Classificacao c = new ClassificadorQualidade().classificar(falhas, REGRAS);
+        Classificacao c = new ClassificadorQualidade().classificar(falhas, REGRAS, null);
         assertTrue(falhas.isEmpty(), () -> "falhas inesperadas: " + falhas);
         assertEquals(100, c.pontuacao());
-        assertEquals(Selo.BOM, c.selo());
+        assertEquals(Selo.BOM, c.selo());                               // RN02
+        assertTrue(c.indicacaoNap());                                   // RN06
     }
 
     @Test
     void semStopsEBloqueante() throws Exception {
         Map<String, String> f = feedValido();
         f.remove("stops.txt");
-        Classificacao c = new ClassificadorQualidade().classificar(validar(f), REGRAS);
+        Classificacao c = new ClassificadorQualidade().classificar(validar(f), REGRAS, null);
         assertTrue(c.bloqueante());
     }
 
@@ -100,21 +103,78 @@ class NucleoTest {
         Map<String, String> f = feedValido();
         f.put("calendar.txt", "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nUTEIS,1,1,1,1,1,0,0,20250901,20260731\n");
         List<Falha> falhas = validar(f);
-        Classificacao c = new ClassificadorQualidade().classificar(falhas, REGRAS);
+        Classificacao c = new ClassificadorQualidade().classificar(falhas, REGRAS, null);
         assertFalse(c.bloqueante());
-        assertEquals(Selo.DESATUALIZADO, c.selo());
+        assertEquals(Selo.DESATUALIZADO, c.selo());                     // RN01
+        assertEquals(0, (int) c.porDimensao().get(Dimensao.ATUALIDADE));      // dados que já não estão em vigor
+        assertFalse(c.indicacaoNap());                                  // RN06
+        assertTrue(c.pontuacao() < 90);
     }
 
     @Test
-    void referenciasPartidasBaixamConsistencia() throws Exception {
+    void referenciasPartidasDaoSeloFraco() throws Exception {
         Map<String, String> f = feedValido();
         f.put("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,S1,1\nT9,25:99:00,08:16:00,S7,2\n");
         List<Falha> falhas = validar(f);
         assertTrue(falhas.stream().anyMatch(x -> x.regra().equals("K03")));
         assertTrue(falhas.stream().anyMatch(x -> x.regra().equals("K04")));
         assertTrue(falhas.stream().anyMatch(x -> x.regra().equals("V04")));
-        Classificacao c = new ClassificadorQualidade().classificar(falhas, REGRAS);
+        Classificacao c = new ClassificadorQualidade().classificar(falhas, REGRAS, null);
+        assertEquals(Selo.FRACO, c.selo());                             // RN04: há falhas Importantes
+        assertFalse(c.indicacaoNap());                                  // RN06
         assertTrue(c.pontuacao() < 100);
+    }
+
+    @Test
+    void soAvisosDaoSeloAceitavelEIndicacaoNap() throws Exception {
+        Map<String, String> f = feedValido();
+        f.remove("feed_info.txt");                                      // F03 é um Aviso
+        List<Falha> falhas = validar(f);
+        assertTrue(falhas.stream().allMatch(x -> x.gravidade() == Gravidade.AVISO), () -> "falhas: " + falhas);
+        Classificacao c = new ClassificadorQualidade().classificar(falhas, REGRAS, null);
+        assertEquals(Selo.ACEITAVEL, c.selo());                         // RN03
+        assertTrue(c.indicacaoNap());                                   // RN06
+    }
+
+    @Test
+    void paragemForaDoTerritorioEImportante() throws Exception {
+        Map<String, String> f = feedValido();
+        f.put("stops.txt", "stop_id,stop_name,stop_lat,stop_lon\nS1,Avenida Central,41.5503,-8.4200\nS2,Porto - Trindade,41.1520,-8.6095\n");
+        List<Falha> falhas = validar(f);
+        assertTrue(falhas.stream().anyMatch(x -> x.regra().equals("V02") && x.gravidade() == Gravidade.IMPORTANTE));
+        assertEquals(Selo.FRACO, new ClassificadorQualidade().classificar(falhas, REGRAS, null).selo());
+    }
+
+    @Test
+    void calendarioAExpirarEAviso() throws Exception {
+        Map<String, String> f = feedValido();
+        f.put("calendar.txt", "service_id,monday,tuesday,wednesday,thursday,friday,saturday,sunday,start_date,end_date\nUTEIS,1,1,1,1,1,0,0,20260901,20261128\n");
+        List<Falha> falhas = validar(f);
+        assertTrue(falhas.stream().anyMatch(x -> x.regra().equals(ClassificadorQualidade.REGRA_A_EXPIRAR)
+                && x.gravidade() == Gravidade.AVISO));                  // RN10
+        assertEquals(Selo.ACEITAVEL, new ClassificadorQualidade().classificar(falhas, REGRAS, null).selo());
+    }
+
+    @Test
+    void registosDuplicadosSaoAviso() throws Exception {
+        Map<String, String> f = feedValido();
+        f.put("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,S1,1\nT1,08:00:00,08:00:00,S1,1\nT1,08:15:00,08:16:00,S2,2\n");
+        List<Falha> falhas = validar(f);
+        assertTrue(falhas.stream().anyMatch(x -> x.regra().equals("K08") && x.gravidade() == Gravidade.AVISO));
+        assertEquals(Selo.ACEITAVEL, new ClassificadorQualidade().classificar(falhas, REGRAS, null).selo());
+    }
+
+    @Test
+    void regularidadeDeEnvio() {
+        ClassificadorQualidade cq = new ClassificadorQualidade();
+        assertEquals(100, (int) cq.classificar(List.of(), REGRAS, null).porDimensao().get(Dimensao.REGULARIDADE));
+        assertEquals(100, (int) cq.classificar(List.of(), REGRAS, 30).porDimensao().get(Dimensao.REGULARIDADE));
+        assertEquals(75, (int) cq.classificar(List.of(), REGRAS, 45).porDimensao().get(Dimensao.REGULARIDADE));
+        assertEquals(50, (int) cq.classificar(List.of(), REGRAS, 61).porDimensao().get(Dimensao.REGULARIDADE));
+        // a regularidade conta na pontuação (RN11) mas não é uma falha: o selo continua Bom (RN02)
+        Classificacao c = cq.classificar(List.of(), REGRAS, 61);
+        assertEquals(Selo.BOM, c.selo());
+        assertEquals(92, c.pontuacao());
     }
 
     @Test
@@ -133,5 +193,10 @@ class NucleoTest {
         assertTrue(EstadoEnvio.A_AGUARDAR_PUBLICACAO.podeMudarPara(EstadoEnvio.PUBLICADO));
         assertFalse(EstadoEnvio.REJEITADO.podeMudarPara(EstadoEnvio.PUBLICADO));
         assertFalse(EstadoEnvio.EM_VALIDACAO.podeMudarPara(EstadoEnvio.PUBLICADO));
+        // UC2.6.2, fluxo 3a
+        assertTrue(EstadoEnvio.PRONTO_A_PUBLICAR.podeMudarPara(EstadoEnvio.A_AGUARDAR_METADADOS));
+        assertTrue(EstadoEnvio.A_AGUARDAR_PUBLICACAO.podeMudarPara(EstadoEnvio.A_AGUARDAR_METADADOS));
+        assertTrue(EstadoEnvio.A_AGUARDAR_METADADOS.podeMudarPara(EstadoEnvio.PUBLICADO));
+        assertFalse(EstadoEnvio.A_AGUARDAR_METADADOS.podeMudarPara(EstadoEnvio.A_AGUARDAR_PUBLICACAO));
     }
 }

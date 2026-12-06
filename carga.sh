@@ -2,7 +2,7 @@
 # Teste de carga simples para o RNF17 e o RNF18: envia N ficheiros GTFS com P pedidos em paralelo e mede o
 # tempo até à resposta "202 Aceite". Uso: ./carga.sh [N=100] [P=10]
 # Para ver a elasticidade, repita com mais réplicas do nó de validação:
-#   docker compose up -d --scale validacao=3
+#   docker compose up -d --scale validacao=4   (até 10, uma por cada partição usada; M2: 2 a 10 réplicas)
 set -euo pipefail
 
 N=${1:-100}
@@ -24,6 +24,6 @@ cut -d' ' -f2 "$SAIDA" | sort -n | awk '{a[NR]=$1} END {printf "  p50=%.3f  p95=
 echo "Duração total: $((FIM - INICIO)) s"
 echo
 echo "Atraso de cada consumidor (mensagens por tratar em cada tópico):"
-docker compose exec -T kafka /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+MSYS_NO_PATHCONV=1 docker compose exec -T kafka-1 /opt/kafka/bin/kafka-consumer-groups.sh --bootstrap-server kafka-1:9092 \
   --describe --all-groups 2>/dev/null | awk 'NR==1 || /mapq/ {print "  " $1, $2, $3, $6}' || true
 rm -f "$SAIDA"
