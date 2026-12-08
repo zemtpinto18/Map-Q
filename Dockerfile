@@ -5,6 +5,7 @@ WORKDIR /src
 COPY pom.xml .
 RUN mvn -q -B dependency:go-offline
 COPY src ./src
+COPY exemplos ./exemplos
 RUN mvn -q -B package
 
 FROM eclipse-temurin:21-jre

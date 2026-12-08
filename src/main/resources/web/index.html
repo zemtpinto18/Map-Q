@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAP-Q · Qualidade dos dados de mobilidade</title>
-<link rel="icon" type="image/svg+xml" href="/imagens/map-q-simbolo.svg">
+<link rel="icon" type="image/svg+xml" href="/imagens/map-q-icone.svg">
 <style>
 /* Overpass (SIL Open Font License 1.1), embutida para funcionar sem internet */
 @font-face{font-family:"Overpass";font-style:normal;font-weight:100 900;font-display:swap;
@@ -36,7 +36,40 @@ button,select,input{font-family:inherit}
 /* ---------------- banda escura: topo + percurso */
 .banda{color:#fff;padding-bottom:36px}
 /* a zona clara é uma folha pousada sobre o fundo escuro */
-.folha{background:var(--papel);border-radius:26px;padding:28px}
+/* zona de baixo: os mesmos cartões de vidro dos selos, com o cabeçalho numa faixa própria */
+.folha{position:relative;margin-top:8px}
+.folha .mancha{display:none}
+.folha .card{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.16);border-radius:18px;overflow:hidden;color:#fff;
+  backdrop-filter:blur(18px) saturate(150%);-webkit-backdrop-filter:blur(18px) saturate(150%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 16px 40px rgba(0,0,0,.28)}
+.folha .card .hd{align-items:center;padding:14px 20px;background:rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.14)}
+.folha .lista .hd{padding-bottom:14px}
+.folha .dica{margin:14px 20px 4px}
+.folha .card .bd{padding-top:16px}
+.folha .hint,.folha .row .meta,.folha .estado small,.folha .sel small,.folha .aviso .ah small{color:rgba(255,255,255,.7)}
+.folha .tic{background:color-mix(in srgb,var(--t) 30%,transparent);color:#fff}
+.folha .dica{background:rgba(124,176,223,.14);color:#CFE3F6;border:1px solid rgba(124,176,223,.25)}
+.folha .row+.row{box-shadow:0 -1px 0 rgba(255,255,255,.07)}
+.folha .row:hover{background:rgba(255,255,255,.07)}
+.folha .row:hover .nm{color:#fff}
+.folha .row:hover .seg{background:var(--azul);color:var(--carvao)}
+.folha .row .seg{color:rgba(255,255,255,.4)}
+.folha .estado{color:#fff}
+.folha .fb{background:color-mix(in srgb,var(--c) 50%,transparent);color:#fff;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.folha .fn{color:#fff;font-weight:600}
+.folha .sel b.nm2{color:color-mix(in srgb,var(--s) 55%,#fff)!important}
+.folha .ring b{color:#fff}
+.folha .e-EM_VALIDACAO .ei,.folha .e-PRONTO_A_PUBLICAR .ei{background:rgba(124,176,223,.2);color:#BFD9F2}
+.folha .e-A_AGUARDAR_PUBLICACAO .ei,.folha .e-A_AGUARDAR_METADADOS .ei{background:rgba(229,194,80,.2);color:var(--amarelo)}
+.folha .e-PUBLICADO .ei{background:rgba(111,211,154,.2);color:#6FD39A}
+.folha .e-REJEITADO .ei{background:rgba(255,122,102,.2);color:#FF7A66}
+.folha .aviso{border-top-color:rgba(255,255,255,.08)}
+.folha .aviso p{color:rgba(255,255,255,.88);font-size:13.5px;line-height:1.55}
+.folha .aviso{padding:14px 0}
+.folha .tag.r{background:rgba(255,122,102,.18);color:#FF9A8A}.folha .tag.a{background:rgba(229,194,80,.18);color:var(--amarelo)}
+.folha .vazio{color:rgba(255,255,255,.55)}
+.folha ::-webkit-scrollbar{width:8px}.folha ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:8px}
+.folha ::-webkit-scrollbar-track{background:transparent}
 .top{display:flex;align-items:center;gap:20px;padding-top:26px;padding-bottom:26px;border-bottom:1px solid rgba(255,255,255,.08)}
 .logo{width:82px;flex:none}
 .logo img{width:82px;height:auto;display:block}
@@ -60,34 +93,55 @@ button,select,input{font-family:inherit}
 .hero{display:grid;grid-template-columns:390px 1fr;gap:36px;padding-top:28px;align-items:stretch}
 .hero>.card{display:flex;flex-direction:column}
 .hero>.card .exemplos{flex:1}
+/* os números ficam no fundo da coluna, alinhados com o fim do cartão de envio */
+.linha .kpis{margin-top:auto}
+.linha .log{margin-bottom:20px}
 .linha{display:flex;flex-direction:column;min-width:0}
 /* o catálogo ocupa o que sobra, para acabar à mesma altura do cartão de envio */
-.catalogo{flex:1;min-height:262px;position:relative;margin-top:20px}
-.catalogo .dentro{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--carvao-2);border-radius:12px;padding:14px 16px 16px}
-.catalogo .cab2{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
-.catalogo h3{margin:0;font-size:15px;font-weight:700}
-.catalogo .cab2 span{font-size:12px;color:rgba(255,255,255,.5)}
-.catalogo #cat{flex:1;overflow-y:auto;min-height:0}
-.catalogo .selos{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
-.ds{display:flex;align-items:center;gap:14px;padding:14px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);
-  cursor:default;transition:background .2s,border-color .2s}
-.ds:hover{background:rgba(255,255,255,.07);border-color:color-mix(in srgb,var(--s) 60%,transparent)}
-/* roseta do selo: enche-se até à pontuação quando se passa o rato */
-.ros2{width:70px;height:70px;position:relative;flex:none}
-.ros2 svg{width:100%;height:100%;display:block}
-.ros2 .agua{transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0);transition:transform 1.1s cubic-bezier(.2,.8,.2,1)}
-.ds:hover .ros2 .agua{transform:scaleY(var(--p))}
-.ros2 b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;
-  text-shadow:0 1px 3px rgba(0,0,0,.35)}
-.ds .tx{min-width:0}
-.ds .selo{font-size:12.5px;padding:3px 10px;background:var(--s);color:#fff}
-.ds .fnm{display:block;color:#fff;font-weight:700;font-size:14px;margin-top:6px;line-height:1.25}
-.ds small{display:block;color:rgba(255,255,255,.55);font-size:11.5px;margin-top:3px}
-.catalogo .sl{background:color-mix(in srgb,var(--s) 16%,transparent);border-color:color-mix(in srgb,var(--s) 38%,transparent);padding:14px 10px 12px}
-.catalogo .sl .ros{width:72px;height:72px}.catalogo .sl .ros b{font-size:19px}
-.catalogo .sl .nome-selo{color:#fff}
-.catalogo .sl .fn{color:#fff;font-weight:600}
-.catalogo .sl small{color:rgba(255,255,255,.55)}
+.catalogo{margin-top:30px}
+.catalogo .cab2{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+.catalogo h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
+.catalogo .cab2 span{font-size:12.5px;color:rgba(255,255,255,.55)}
+.catalogo .grupos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;grid-auto-flow:row dense}
+/* um cartão por fonte, com a largura de tantas colunas quantos datasets tem: todos os datasets ficam do mesmo
+   tamanho e as linhas cheias */
+.gfonte{grid-column:span var(--n);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;
+  background:#262B2D;border:1px solid rgba(255,255,255,.12);box-shadow:0 16px 40px rgba(0,0,0,.28)}
+.gfonte .gc{display:flex;align-items:center;gap:12px;padding:12px 18px;background:rgba(255,255,255,.08);border-bottom:1px solid rgba(255,255,255,.14)}
+.gfonte .gc .fb{width:40px;height:40px;flex:none}
+.gfonte .gc b{display:block;font-size:15px;font-weight:800;color:#fff;line-height:1.25}
+.gfonte .gc small{font-size:12px;color:rgba(255,255,255,.55)}
+.gfonte .dss{flex:1;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+.ds{display:flex;flex-direction:column;align-items:center;text-align:center;padding:14px 18px 12px;border-left:1px solid rgba(255,255,255,.09);
+  background:radial-gradient(70% 60% at 50% 58%,color-mix(in srgb,var(--s) 16%,transparent),transparent 70%)}
+.ds:first-child{border-left:0}
+.ds .dn{font-size:14px;font-weight:700;color:#fff;line-height:1.3;max-width:340px}
+.ds .fmt{display:inline-block;font-size:10.5px;font-weight:700;color:rgba(255,255,255,.65);border:1px solid rgba(255,255,255,.2);border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+/* anel grande: enche até à pontuação ao aparecer, com brilho na cor do selo; ao passar o rato, o halo acende e roda */
+.ds .sv{margin-top:auto;display:flex;align-items:center;justify-content:center;gap:18px}
+.ds .an{position:relative;width:116px;height:116px;margin:6px 0 2px;flex:none;transition:transform .35s cubic-bezier(.3,1.4,.5,1)}
+.ds:hover .an{transform:scale(1.06)}
+.ds .an svg{position:relative;width:100%;height:100%;transform:rotate(-90deg)}
+.ds .an .tr{fill:none;stroke:rgba(255,255,255,.08);stroke-width:10}
+.ds .an .vl{fill:none;stroke-width:10;stroke-linecap:round;stroke-dasharray:314.2;stroke-dashoffset:var(--off);opacity:.45;
+  transition:opacity .3s;animation:enche 1.4s cubic-bezier(.3,.8,.3,1) both}
+.ds:hover .an .vl{opacity:1}
+@keyframes enche{from{stroke-dashoffset:314.2}}
+.ds .an .mio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:7px}
+.ds .an .mio b{font-size:34px;font-weight:900;color:#fff;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ds .an .mio small{font-size:9.5px;font-weight:800;letter-spacing:.2em;color:rgba(255,255,255,.5);margin-top:3px}
+.ds .se{display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-align:left}
+.ds .se b{display:inline-block;padding:4px 14px;border-radius:999px;background:var(--s);color:#fff;font-size:14px;font-weight:900;
+  box-shadow:0 6px 18px color-mix(in srgb,var(--s) 45%,transparent)}
+.ds .se small{display:flex;align-items:center;gap:5px;font-size:12px;color:rgba(255,255,255,.6)}
+.ds .se small i{width:7px;height:7px;border-radius:50%;background:currentColor}
+.ds .se small.nap{color:#7FD6A4}
+.ds .quando{display:block;width:100%;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.1);font-size:11.5px;color:rgba(255,255,255,.45)}
+@media (prefers-reduced-motion:reduce){.ds .an .vl{animation:none}}
+.ds.sem .dn{color:rgba(255,255,255,.55)}
+.ds.sem .se b{background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);box-shadow:none}
+@media (max-width:900px){.catalogo .grupos{grid-template-columns:1fr}.gfonte{grid-column:auto}
+  .gfonte .dss{grid-template-columns:1fr}.ds{border-left:0;border-top:1px solid rgba(255,255,255,.09)}.ds:first-child{border-top:0}}
 .catalogo .fb{background:color-mix(in srgb,var(--c) 45%,transparent);color:#fff;box-shadow:none}
 .catalogo .hint{color:rgba(255,255,255,.5)}
 
@@ -101,12 +155,30 @@ button,select,input{font-family:inherit}
 /* ---------------- enviar: cartão translúcido sobre a banda */
 .vidro{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.12);color:#fff;backdrop-filter:blur(8px)}
 .vidro .hint,.vidro label.f,.vidro .exemplos p,.vidro .grupo{color:rgba(255,255,255,.6)}
-.escolha{position:relative;display:flex;align-items:center}
-.escolha #fonteSigla{position:absolute;left:8px;pointer-events:none}
-.escolha #fonteSigla .fb{width:38px;height:38px;font-size:11px;background:color-mix(in srgb,var(--c) 45%,transparent);color:#fff;box-shadow:none}
-.escolha .seta{position:absolute;right:14px;width:18px;height:18px;color:rgba(255,255,255,.7);pointer-events:none}
-.vidro select{appearance:none;-webkit-appearance:none;height:54px;padding:0 42px 0 56px;border-radius:12px;font-size:14.5px;font-weight:600;cursor:pointer;
+.escolha{position:relative}
+.escolha-btn{width:100%;display:flex;align-items:center;gap:12px;padding:8px 14px 8px 8px;border-radius:14px;cursor:pointer;text-align:left;
   background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;transition:border-color .15s,background .15s}
+.escolha-btn:hover,.escolha-btn[aria-expanded="true"]{border-color:var(--azul);background:rgba(255,255,255,.11)}
+.escolha .fb{width:42px;height:42px;font-size:11.5px;background:color-mix(in srgb,var(--c) 50%,transparent);color:#fff;box-shadow:none;flex:none}
+.escolha-btn .en{flex:1;min-width:0}
+.escolha-btn .en b{display:block;font-size:14.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.escolha-btn .en small{display:block;font-size:12px;color:rgba(255,255,255,.55);margin-top:1px}
+.escolha .seta{width:18px;height:18px;color:rgba(255,255,255,.7);flex:none;transition:transform .2s}
+.escolha-btn[aria-expanded="true"] .seta{transform:rotate(180deg)}
+.escolha-lista{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:15;margin:0;padding:6px;list-style:none;border-radius:14px;
+  background:#2A3133;border:1px solid rgba(255,255,255,.12);box-shadow:0 18px 40px rgba(0,0,0,.45)}
+.escolha-lista li{display:flex;align-items:center;gap:12px;padding:8px;border-radius:10px;cursor:pointer}
+.escolha-lista li:hover,.escolha-lista li:focus-visible{background:rgba(255,255,255,.07);outline:none}
+.escolha-lista li[aria-selected="true"]{background:rgba(124,176,223,.14)}
+.escolha-lista li .en{flex:1;min-width:0}
+.escolha-lista li b{display:block;font-size:14px;color:#fff}
+.escolha-lista li .fmts{display:flex;gap:5px;margin-top:4px}
+.escolha-lista li .fmts span{font-size:11px;font-weight:700;color:var(--amarelo);border:1px solid rgba(229,194,80,.4);border-radius:5px;padding:0 6px}
+.escolha-lista li .ok-ic{width:18px;height:18px;color:var(--azul);visibility:hidden}
+.escolha-lista li[aria-selected="true"] .ok-ic{visibility:visible}
+.vidro select:not([hidden]){appearance:none;-webkit-appearance:none;height:54px;padding:0 42px 0 56px;border-radius:12px;font-size:14.5px;font-weight:600;cursor:pointer;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#fff;transition:border-color .15s,background .15s}
+.s-RECUSADO{background:#5D6669;color:#fff}
 .vidro select:hover{border-color:var(--azul);background:rgba(255,255,255,.11)}
 .vidro select option{color:var(--tinta)}
 .vidro .drop{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.25)}
@@ -137,6 +209,16 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .exemplos h3{margin:0;font-size:14px;font-weight:700}
 .exemplos p{margin:2px 0 12px;font-size:12.5px;color:var(--cinza)}
 .grupo{font-size:12px;font-weight:700;color:var(--cinza);margin:12px 0 6px;display:flex;justify-content:space-between}
+.abas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:11px;background:rgba(0,0,0,.25);margin-bottom:10px}
+.aba{border:0;border-radius:8px;padding:8px 4px;background:transparent;color:rgba(255,255,255,.65);font-size:13px;font-weight:700;cursor:pointer;
+  display:flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,color .15s}
+.aba i{font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;
+  background:rgba(255,255,255,.1);color:rgba(255,255,255,.7)}
+.aba:hover{color:#fff;background:rgba(255,255,255,.06)}
+.aba.on{background:rgba(255,255,255,.14);color:#fff;box-shadow:inset 0 -2px 0 var(--amarelo)}
+.aba.on i{background:var(--amarelo);color:var(--carvao)}
+.rota-ex{font-size:12px;color:rgba(255,255,255,.6);margin:2px 2px 12px}
+.rota-ex b{color:var(--amarelo);font-weight:700}
 .grupo:first-child{margin-top:0}
 .grupo span{font-weight:400}
 .qlista{background:#fff;border:1px solid var(--linha);border-radius:10px;overflow:hidden}
@@ -151,11 +233,11 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .linha .cab{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
 .linha h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
 .linha .cab span{color:rgba(255,255,255,.55);font-size:12.5px}
-.mapa{position:relative;aspect-ratio:1000/270;margin-top:6px}
+.mapa{position:relative;aspect-ratio:1000/290;margin-top:4px;margin-bottom:84px}
 .mapa>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.estrada{fill:none;stroke:#3A4245;stroke-width:30;stroke-linecap:round}
+.estrada{fill:none;stroke:#3A4245;stroke-width:34;stroke-linecap:round}
 .tracejado{fill:none;stroke:rgba(255,255,255,.28);stroke-width:2;stroke-dasharray:10 12}
-.feito{fill:none;stroke:url(#gFeito);stroke-width:7;stroke-linecap:round;stroke-dasharray:100 100;stroke-dashoffset:100}
+.feito{fill:none;stroke:url(#gFeito);stroke-width:9;filter:drop-shadow(0 0 6px rgba(123,97,255,.45));stroke-linecap:round;stroke-dasharray:100 100;stroke-dashoffset:100}
 #track.erro .feito{stroke:var(--rej)}
 .desvio{fill:none;stroke:#3A4245;stroke-width:12;stroke-linecap:round;stroke-dasharray:2 16;transition:stroke .3s}
 .mapa:has(#branch.on) .desvio{stroke:var(--laranja)}
@@ -166,13 +248,13 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .bus.wait rect:first-child{fill:var(--amarelo)}.bus.bad rect:first-child{fill:var(--rej)}.bus.done rect:first-child{fill:#6FD39A}
 /* cada filtro é uma placa de paragem */
 .st{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;width:18.6%;z-index:1}
-.placa{width:100%;background:#F2F4F5;color:var(--tinta);border-radius:8px;border-top:7px solid #6B7477;padding:8px 8px 9px;
+.placa{width:100%;background:#F2F4F5;color:var(--tinta);border-radius:8px;border-top:7px solid #6B7477;padding:10px 10px 11px;
   display:flex;gap:7px;align-items:center;box-shadow:0 6px 16px rgba(0,0,0,.25);transition:all .35s ease;opacity:.55}
-.placa .ic{width:30px;height:30px;border-radius:7px;background:#DDE2E4;color:var(--cinza);display:grid;place-items:center;flex:none;transition:all .35s}
-.placa .ic svg{width:17px;height:17px}
-.placa b{display:block;font-size:13.5px;font-weight:800;line-height:1.15}
-.placa small{display:block;color:var(--cinza);font-size:11px;line-height:1.25;margin-top:1px}
-.poste{width:4px;height:26px;background:#8A9396;border-radius:0 0 2px 2px}
+.placa .ic{width:34px;height:34px;border-radius:7px;background:#DDE2E4;color:var(--cinza);display:grid;place-items:center;flex:none;transition:all .35s}
+.placa .ic svg{width:19px;height:19px}
+.placa b{display:block;font-size:14.5px;font-weight:800;line-height:1.15}
+.placa small{display:block;color:var(--cinza);font-size:11.5px;line-height:1.25;margin-top:1px}
+.poste{width:4px;height:34px;background:#8A9396;border-radius:0 0 2px 2px}
 .st.on .placa,.st.now .placa,.st.bad .placa,.st.wait .placa{opacity:1}
 .st.on .placa{border-top-color:var(--azul)}.st.on .ic{background:var(--azul-soft);color:var(--azul-esc)}
 .st.now .placa{border-top-color:var(--azul);box-shadow:0 0 0 4px rgba(124,176,223,.35),0 6px 16px rgba(0,0,0,.25)}
@@ -180,7 +262,17 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .st.bad .placa{border-top-color:var(--rej)}.st.bad .ic{background:var(--rej);color:#fff}
 .st.wait .placa{border-top-color:var(--amarelo);box-shadow:0 0 0 4px rgba(229,194,80,.35),0 6px 16px rgba(0,0,0,.25)}
 .st.wait .ic{background:var(--amarelo);color:var(--carvao)}
+.tp{font-size:13px;font-weight:700;fill:var(--amarelo);text-anchor:middle;dominant-baseline:hanging;letter-spacing:.02em;
+  paint-order:stroke;stroke:var(--carvao);stroke-width:4px;stroke-linejoin:round}
+.tp .pt{font-size:9px}
+.tp.http{fill:rgba(255,255,255,.6);font-weight:600;font-style:italic}
 .topic{position:absolute;transform:translate(-50%,-50%)}
+.topic span:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
+.topic.http span{color:rgba(255,255,255,.6);border-style:dashed;border-color:rgba(255,255,255,.3)}
+.legenda{display:flex;align-items:center;gap:8px}
+.legenda i{font-style:normal;font-size:11.5px;padding:1px 9px;border-radius:999px;border:1px solid}
+.lg-k{color:var(--amarelo);border-color:rgba(229,194,80,.45)!important}
+.lg-h{color:rgba(255,255,255,.6);border-color:rgba(255,255,255,.3)!important;border-style:dashed!important}
 .topic span{display:inline-block;font-size:11.5px;color:var(--amarelo);background:var(--carvao);border:1px solid rgba(229,194,80,.45);
   padding:1px 9px;border-radius:999px;white-space:nowrap}
 .branch{position:absolute;transform:translateY(-50%);display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.4);
@@ -209,17 +301,18 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 
 /* ---------------- indicadores */
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);margin-top:20px;background:var(--carvao-2);border-radius:12px}
-.kpi{padding:14px 18px;border-left:1px solid rgba(255,255,255,.08)}
+.kpi{padding:22px 24px;border-left:1px solid rgba(255,255,255,.08)}
 .kpi:first-child{border-left:0}
-.kpi .n{font-size:30px;font-weight:800;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
-.kpi .l{display:flex;align-items:center;gap:7px;color:rgba(255,255,255,.6);font-size:12.5px;margin-top:6px}
-.kpi .l i{width:8px;height:8px;border-radius:2px}
+.kpi .n{font-size:40px;font-weight:800;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+.kpi .l{display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.65);font-size:13.5px;margin-top:10px}
+.kpi .l i{width:10px;height:10px;border-radius:2px}
 
 /* ---------------- lista */
 /* as 3 colunas sobem para cima da banda escura: os dois fundos ficam ligados */
 .tres{display:grid;grid-template-columns:1.35fr 1fr;gap:24px;align-items:stretch}
 .tres>.card{display:flex;flex-direction:column;min-height:0}
-.tres .rows,.tres .bd{max-height:560px;overflow-y:auto;flex:1}
+.tres .rows{max-height:560px;overflow-y:auto;flex:1}
+.tres .bd{flex:1 1 0;min-height:0;overflow-y:auto}
 .lista .hd{padding-bottom:6px}
 .comic{display:flex;align-items:center;gap:10px}
 .tic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;color:var(--t);background:color-mix(in srgb,var(--t) 12%,transparent);flex:none}
@@ -232,7 +325,7 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .row:hover .seg{background:var(--indigo);color:#fff;transform:translateX(2px)}
 .row:hover .nm{color:var(--indigo);text-decoration:underline;text-underline-offset:3px}
 .rows{padding:4px 10px 12px}
-.estado{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--tinta);margin-top:5px}
+.estado{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--tinta);margin-top:5px}
 .estado .ei{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none}
 .estado .ei svg{width:11px;height:11px}
 .estado small{font-size:12px;font-weight:400;color:var(--cinza)}
@@ -241,12 +334,19 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
   background:color-mix(in srgb,var(--c) 13%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 22%,transparent)}
 .fb.p{display:inline-grid;width:auto;height:20px;padding:0 7px;border-radius:5px;font-size:11px;vertical-align:1px}
 .fn{color:var(--c);font-weight:700}
+/* logótipo real da fonte: todos no mesmo mosaico branco, centrados e do mesmo tamanho */
+.fb.logo{background:#fff!important;box-shadow:0 1px 3px rgba(0,0,0,.25)!important;padding:5px;overflow:hidden}
+.fb.logo img{width:100%;height:100%;object-fit:contain;display:block}
+.fb.logo.p{width:22px;height:22px;padding:2px;border-radius:5px;vertical-align:-6px}
 .e-EM_VALIDACAO .ei,.e-PRONTO_A_PUBLICAR .ei{background:var(--indigo-soft);color:var(--indigo)}
 .e-EM_VALIDACAO .ei{animation:pisca 1s infinite}
 .e-A_AGUARDAR_PUBLICACAO .ei,.e-A_AGUARDAR_METADADOS .ei{background:var(--amarelo-soft);color:#7A5E0A}
 .e-PUBLICADO .ei{background:var(--bom-soft);color:var(--bom)}
 .e-REJEITADO .ei{background:var(--rej-soft);color:var(--rej)}
-.sel{display:flex;align-items:center;gap:10px;min-width:128px}
+.sel{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:150px}
+.selo-l{display:inline-flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:999px;background:var(--s);color:#fff;font-size:13.5px;font-weight:800}
+.selo-l b{min-width:34px;text-align:center;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.25);font-variant-numeric:tabular-nums}
+.selo-l.vazio-s{background:rgba(255,255,255,.1);color:rgba(255,255,255,.75)}
 .sel .ring,.sel .ring svg{width:42px;height:42px}
 .sel b.nm2{font-size:13px;font-weight:800}
 .sel small{display:block;font-size:11.5px;color:var(--cinza)}
@@ -256,13 +356,8 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .row:hover{background:#F3F6F7}
 .row.novo{animation:destaque 1.6s ease}
 @keyframes destaque{0%{background:var(--azul-soft)}100%{background:transparent}}
-.fmt{width:44px;height:44px;border-radius:10px;display:grid;place-items:center;font-size:11px;font-weight:800;letter-spacing:.03em}
-.fmt.GTFS{background:var(--indigo-soft);color:var(--indigo)}
-.fmt.GEOJSON{background:var(--azul-soft);color:var(--azul-esc)}
-.fmt.CSV{background:var(--amarelo-soft);color:#7A5E0A}
-.fmt.KML{background:#FFE6D6;color:#B34200}
-.row .nm{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row .meta{color:var(--cinza);font-size:12.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .nm{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .meta{color:var(--cinza);font-size:13px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap}
 .chip:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
 .c-EM_VALIDACAO{background:var(--indigo-soft);color:var(--indigo)}.c-EM_VALIDACAO:before{animation:pisca 1s infinite}
@@ -286,18 +381,6 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 
 /* ---------------- lateral */
 .selos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
-.sl{text-align:center;padding:16px 10px 14px;border-radius:12px;background:color-mix(in srgb,var(--s) 7%,#fff);border:1px solid color-mix(in srgb,var(--s) 18%,#fff)}
-.sl .ros{width:86px;height:86px;margin:0 auto;position:relative}
-.sl .ros svg{width:100%;height:100%;display:block}
-.sl .ros b{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;padding-top:2px}
-.sl .nome-selo{display:block;margin-top:8px;font-size:15px;font-weight:800;color:var(--s)}
-.sl .fn{display:block;font-size:13px;margin-top:6px;line-height:1.25}
-.sl small{display:block;color:var(--cinza);font-size:11.5px;margin-top:3px}
-.cat{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #EEF1F2}
-.cat:first-child{border-top:0;padding-top:0}
-.cat .dn{flex:1;min-width:0}
-.cat .dn b{display:block;font-size:14.5px}
-.cat .dn small{color:var(--cinza);font-size:12px}
 .aviso{padding:12px 0;border-top:1px solid #EEF1F2;font-size:13px;line-height:1.45}
 .aviso:first-child{border-top:0;padding-top:0}
 .aviso .ah{display:flex;align-items:center;gap:8px;margin-bottom:4px}
@@ -308,37 +391,56 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .tag.r{background:var(--rej-soft);color:var(--rej)}.tag.a{background:var(--amarelo-soft);color:#7A5E0A}
 
 /* ---------------- detalhe */
-.veu{position:fixed;inset:0;background:rgba(31,35,36,.45);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
+.veu{position:fixed;inset:0;background:rgba(15,18,19,.62);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:opacity .25s;z-index:20}
 .veu.on{opacity:1;pointer-events:auto}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:560px;max-width:100%;background:var(--papel);z-index:21;transform:translateX(105%);
-  transition:transform .32s cubic-bezier(.2,.8,.2,1);overflow-y:auto;box-shadow:-20px 0 60px rgba(31,35,36,.2)}
+/* painel flutuante, com margem à volta e cantos arredondados, para se destacar da página */
+.drawer{position:fixed;top:14px;right:14px;bottom:14px;width:580px;max-width:calc(100% - 28px);background:var(--papel);z-index:21;
+  border-radius:20px;overflow-y:auto;transform:translateX(110%);transition:transform .32s cubic-bezier(.2,.8,.2,1);
+  box-shadow:0 30px 80px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.06)}
 .drawer.on{transform:none}
-.dh{background:var(--carvao);color:#fff;padding:22px 26px 26px;position:relative}
-.dh .x{position:absolute;right:18px;top:16px;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.12);
-  color:#fff;cursor:pointer;font-size:18px}
-.dh h3{margin:8px 0 4px;font-size:20px;font-weight:700;word-break:break-all;padding-right:40px}
-.dh .meta{color:rgba(255,255,255,.6);font-size:12.5px}
-.dh .big{display:flex;align-items:center;gap:18px;margin-top:18px}
-.dh .big .ring,.dh .big .ring svg{width:84px;height:84px}
-.dh .big .ring b{font-size:24px;color:#fff}
-.dsec{padding:20px 26px 4px}
-.dsec h4{font-size:15px;font-weight:700;margin:0 0 12px}
-.dim{display:grid;grid-template-columns:110px 1fr 36px;gap:12px;align-items:center;margin-bottom:10px;font-size:13px}
-.bar{height:8px;background:#DCE1E3;border-radius:8px;overflow:hidden}
+.dh{background:var(--carvao);color:#fff;padding:20px 24px 22px;position:relative}
+.dh .topo-d{display:flex;align-items:center;justify-content:space-between}
+.dh .x{width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;cursor:pointer;font-size:18px}
+.dh .x:hover{background:rgba(255,255,255,.2)}
+.dh .estado-d{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;padding:4px 11px;border-radius:999px;background:rgba(255,255,255,.12)}
+.dh .estado-d:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ec,#fff)}
+.dh h3{margin:12px 0 10px;font-size:21px;font-weight:800;word-break:break-all}
+.dh .etiquetas{display:flex;flex-wrap:wrap;gap:6px}
+.dh .etiquetas span{font-size:12px;padding:3px 9px;border-radius:7px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.8)}
+.dh .etiquetas .fb{height:22px;font-size:11px;padding:0 7px;background:color-mix(in srgb,var(--c) 45%,transparent);color:#fff;box-shadow:none}
+.resumo{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;margin-top:18px;padding:16px;border-radius:14px;background:rgba(255,255,255,.05)}
+.resumo .ring,.resumo .ring svg{width:88px;height:88px}
+.resumo .ring b{font-size:25px;color:#fff}
+.resumo .selo{font-size:14px;padding:6px 14px}
+.factos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.factos div{font-size:11.5px;color:rgba(255,255,255,.55);line-height:1.3}
+.factos b{display:block;font-size:13.5px;color:#fff;font-weight:700}
+.corpo-d{padding:16px;display:flex;flex-direction:column;gap:14px}
+.dsec{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:16px 18px}
+.dsec .hd2{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
+.dsec h4{font-size:15px;font-weight:800;margin:0}
+.dsec .hd2 span{font-size:12px;color:var(--cinza)}
+.dim{display:grid;grid-template-columns:110px 1fr 34px;gap:12px;align-items:center;font-size:13px;padding:5px 0}
+.bar{height:8px;background:#E6EAEC;border-radius:8px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;border-radius:8px;transition:width .7s cubic-bezier(.2,.8,.2,1)}
 .dim b{text-align:right;font-variant-numeric:tabular-nums}
-.falha{display:grid;grid-template-columns:46px 1fr;gap:10px;background:#fff;border:1px solid var(--linha);border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px}
-.falha .cod{font-weight:800;font-size:13px;border-radius:7px;display:grid;place-items:center;height:30px}
+.gdim{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:700;color:var(--cinza);margin:14px 0 6px}
+.gdim:first-of-type{margin-top:0}
+.falha{display:grid;grid-template-columns:48px 1fr;gap:12px;align-items:start;background:#F7F9F9;border:1px solid #EEF1F2;border-radius:10px;padding:10px 12px;margin-bottom:8px;font-size:13px}
+.falha .cod{font-weight:800;font-size:12.5px;border-radius:7px;display:grid;place-items:center;height:28px}
 .g-bloqueante .cod{background:var(--rej);color:#fff}
 .g-importante .cod{background:var(--fraco-soft);color:#B34200}
 .g-aviso .cod{background:var(--amarelo-soft);color:#7A5E0A}
-.falha small{color:var(--cinza)}
-.tl{position:relative;padding-left:22px;margin:4px 0 22px}
-.tl:before{content:"";position:absolute;left:6px;top:6px;bottom:6px;width:3px;border-radius:3px;background:linear-gradient(var(--azul),#A7A0F0)}
+.falha small{display:block;margin-top:3px;color:var(--cinza)}
+.tl{position:relative;padding-left:24px;margin:2px 0 0}
+.tl:before{content:"";position:absolute;left:6px;top:8px;bottom:8px;width:3px;border-radius:3px;background:linear-gradient(var(--azul),#A7A0F0)}
 .tl .p{position:relative;margin-bottom:14px;font-size:13px}
-.tl .p:before{content:"";position:absolute;left:-22px;top:3px;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--indigo)}
-.tl .p small{display:block;color:var(--cinza);font-size:12px}
-.ok{background:#fff;border:1px solid var(--linha);border-radius:10px;padding:14px;color:var(--bom);font-size:13px;display:flex;gap:10px;align-items:center}
+.tl .p:last-child{margin-bottom:0}
+.tl .p:before{content:"";position:absolute;left:-24px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;border:3px solid var(--indigo)}
+.tl .p:last-child:before{background:var(--indigo)}
+.tl .p b{font-weight:700}
+.tl .p small{display:block;color:var(--cinza);font-size:12px;margin-top:1px}
+.ok{background:var(--bom-soft);border-radius:10px;padding:14px;color:var(--bom);font-size:13px;display:flex;gap:10px;align-items:center}
 .ok svg{width:18px;height:18px;flex:none}
 
 /* ---------------- avisos flutuantes */
@@ -390,9 +492,12 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
     <div class="card vidro">
       <div class="hd"><h2>Enviar dados</h2><span class="hint">UC1.1</span></div>
       <div class="bd">
-        <label class="f" for="fonte">Fonte de dados</label>
-        <div class="escolha"><span id="fonteSigla"></span><select id="fonte"></select>
-          <svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></div>
+        <label class="f" for="fonteBtn">Fonte de dados</label>
+        <div class="escolha" id="escolha"><select id="fonte" hidden></select>
+          <button type="button" class="escolha-btn" id="fonteBtn" aria-haspopup="listbox" aria-expanded="false">
+            <span id="fonteSigla"></span><span class="en"><b id="fonteNome">a carregar…</b><small id="fonteSub"></small></span>
+            <svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+          <ul class="escolha-lista" id="fonteLista" role="listbox" hidden></ul></div>
         <div class="drop" id="drop">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 001 1h14a1 1 0 001-1v-3"/></svg>
           <b>Arraste um ficheiro ou clique para escolher</b>
@@ -403,36 +508,42 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
       </div>
       <div class="exemplos">
         <h3>Exemplos para a demonstração</h3>
-        <p>Ficheiros preparados, um por cenário. Carregue para enviar.</p>
+        <p>Ficheiros preparados, um por cenário, arrumados por formato. Carregue num para o enviar.</p>
         <div class="quick" id="quick"></div>
       </div>
     </div>
 
     <!-- percurso do envio: os filtros como estações, os tópicos Kafka como a linha -->
     <section class="linha">
-      <div class="cab"><h2>O percurso do envio</h2><span>Pipes and Filters, ligados por tópicos Kafka</span></div>
+      <div class="cab"><h2>O percurso do envio</h2><span class="legenda">Pipes and Filters: <i class="lg-k">tópico Kafka</i><i class="lg-h">pedido HTTP</i></span></div>
       <!-- mapa: a estrada são os tópicos Kafka, as paragens são os filtros, o autocarro é o envio -->
       <div class="mapa" id="stations">
-        <svg viewBox="0 0 1000 270" aria-hidden="true" id="track">
+        <svg viewBox="0 40 1000 290" aria-hidden="true" id="track">
           <defs><linearGradient id="gFeito" gradientUnits="userSpaceOnUse" x1="100" y1="0" x2="900" y2="0">
-            <stop offset="0" stop-color="#7CB0DF"/><stop offset="1" stop-color="#A7A0F0"/></linearGradient></defs>
-          <path class="desvio" d="M500 190 C500 238 520 250 560 250 L600 250"/>
-          <path class="estrada" id="estrada" d="M100 190 C200 190 200 150 300 150 C400 150 400 190 500 190 C600 190 600 150 700 150 C800 150 800 190 900 190"/>
-          <path class="tracejado" d="M100 190 C200 190 200 150 300 150 C400 150 400 190 500 190 C600 190 600 150 700 150 C800 150 800 190 900 190"/>
-          <path class="feito" id="fill" pathLength="100" d="M100 190 C200 190 200 150 300 150 C400 150 400 190 500 190 C600 190 600 150 700 150 C800 150 800 190 900 190"/>
-          <g class="paragens"><circle cx="100" cy="190" r="9"/><circle cx="300" cy="150" r="9"/><circle cx="500" cy="190" r="9"/><circle cx="700" cy="150" r="9"/><circle cx="900" cy="190" r="9"/></g>
+            <stop offset="0" stop-color="#4FA3FF"/><stop offset=".55" stop-color="#7B61FF"/><stop offset="1" stop-color="#C08BFF"/></linearGradient></defs>
+          <path class="desvio" d="M500 250 C500 335 525 362 590 362 L700 362"/>
+          <path class="estrada" id="estrada" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
+          <path class="tracejado" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
+          <path class="feito" id="fill" pathLength="100" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
+          <!-- nomes dos pipes: escritos ao longo de uma linha paralela à estrada, por baixo dela -->
+          <path id="guiaTopicos" fill="none" d="M100 279 C200 279 200 204 300 204 C400 204 400 279 500 279 C600 279 600 204 700 204 C800 204 800 279 900 279"/>
+          <path id="guiaFalhas" fill="none" d="M560 380 L720 380"/>
+          <text class="tp"><textPath href="#guiaTopicos" startOffset="12.5%"><tspan class="pt">●</tspan> envios</textPath></text>
+          <text class="tp"><textPath href="#guiaTopicos" startOffset="37.5%"><tspan class="pt">●</tspan> validados</textPath></text>
+          <text class="tp"><textPath href="#guiaTopicos" startOffset="62.5%"><tspan class="pt">●</tspan> prontos-a-publicar</textPath></text>
+          <text class="tp http"><textPath href="#guiaTopicos" startOffset="87.5%"><tspan class="pt">●</tspan> API do CKAN</textPath></text>
+          <text class="tp"><textPath href="#guiaFalhas" startOffset="50%"><tspan class="pt">●</tspan> falhas</textPath></text>
+          <g class="paragens"><circle cx="100" cy="250" r="10"/><circle cx="300" cy="175" r="10"/><circle cx="500" cy="250" r="10"/><circle cx="700" cy="175" r="10"/><circle cx="900" cy="250" r="10"/></g>
           <g id="bus" class="bus" style="opacity:0"><g transform="scale(1.35) translate(0 -2)">
             <rect x="-19" y="-11" width="38" height="22" rx="6"/>
             <rect class="vidro" x="-13" y="-7" width="8" height="6" rx="1.5"/><rect class="vidro" x="-3" y="-7" width="8" height="6" rx="1.5"/><rect class="vidro" x="7" y="-7" width="8" height="6" rx="1.5"/>
             <circle class="roda" cx="-10" cy="11" r="3.2"/><circle class="roda" cx="10" cy="11" r="3.2"/>
           </g></g>
         </svg>
-        <div class="topic" style="left:20%;top:84%"><span>envios</span></div>
-        <div class="topic" style="left:40%;top:84%"><span>validados</span></div>
-        <div class="topic" style="left:68%;top:78%"><span>prontos-a-publicar</span></div>
-        <div class="branch" id="branch" style="left:60.5%;top:92.6%">
+        <!-- cada troço tem o nome do pipe que liga as duas paragens, no meio do troço e à mesma distância da estrada -->
+        <div class="branch" id="branch" style="left:70.6%;top:111%">
           <div class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg></div>
-          <span>Desvio: falhas seguem para avisos</span>
+          <span>F6 · F7 · alerta e email ao publicador</span>
         </div>
       </div>
       <div class="pipe-info" id="pInfo">
@@ -446,16 +557,18 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
       </div>
       <div class="log"><h5>Acontecimentos ao vivo</h5><div id="log"></div></div>
       <div class="kpis" id="kpis"></div>
-      <div class="catalogo"><div class="dentro">
-        <div class="cab2"><h3>Selo atual por dataset</h3><span>Catálogo</span></div>
-        <div id="cat"></div>
-      </div></div>
     </section>
   </div>
+
+  <!-- selo atual de cada dataset, agrupado por fonte -->
+  <section class="wrap catalogo">
+    <div class="cab2"><h2>Selo atual por dataset</h2><span>Catálogo de datasets, agrupado por fonte</span></div>
+    <div id="cat"></div>
+  </section>
 </header>
 
 <main class="wrap">
- <div class="folha">
+ <div class="folha"><span class="mancha" aria-hidden="true"></span>
   <section class="tres">
     <div class="card lista">
       <div class="hd"><h2 class="comic"><span class="tic" style="--t:#26188A"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg></span>Envios recentes</h2><span class="hint" id="atual">—</span></div>
@@ -505,22 +618,41 @@ const ESTACOES = [
 const ESTADO = {EM_VALIDACAO:"em validação",PRONTO_A_PUBLICAR:"pronto a publicar",A_AGUARDAR_PUBLICACAO:"a aguardar publicação",
   A_AGUARDAR_METADADOS:"a aguardar metadados",PUBLICADO:"publicado",REJEITADO:"rejeitado"};
 const SELO = {BOM:"Bom",ACEITAVEL:"Aceitável",FRACO:"Fraco",DESATUALIZADO:"Desatualizado"};
-const EXEMPLOS = [ // ficheiro, fonte, título, descrição, resultado esperado, grupo
-  ["gtfs-valido.zip","tub","GTFS válido","sem falhas","BOM","GTFS"],
-  ["gtfs-com-falhas.zip","tub","GTFS com falhas","falhas importantes (RN04)","FRACO","GTFS"],
-  ["gtfs-expirado.zip","avic","Calendário expirado","validade terminada (RN01)","DESATUALIZADO","GTFS"],
-  ["gtfs-valido.zip","cmg","Dataset sem licença","sem licença (RN07)","FRACO","GTFS"],
-  ["gtfs-sem-paragens.zip","tub","Sem stops.txt","falha bloqueante (RN05)","REJEITADO","GTFS"],
-  ["paragens.geojson","cmb","Paragens em GeoJSON","outra rota (DC3)","BOM","Outros formatos"],
-  ["ocupacao.csv","cmb","Ocupação em CSV","outra rota (DC3)","FRACO","Outros formatos"]];
-const FONTE = { // sigla, nome, cor de cada fonte de dados
-  tub:["TUB","Transportes Urbanos de Braga","#26188A"], avic:["AVIC","AVIC, Viana do Castelo","#0E7C86"],
-  cmb:["CMB","Câmara de Braga","#2C5E8C"], cmg:["CMG","Câmara de Guimarães","#8C2F5D"]};
+const EXEMPLOS = [ // ficheiro (exemplos/<formato>/...), fonte, título, descrição, resultado esperado, formato
+  ["gtfs/bom-tudo-certo.zip","cm-braga","Tudo certo","Rede de TP de Braga, sem falhas (RN02)","BOM","GTFS"],
+  ["gtfs/aceitavel-so-avisos.zip","cm-braga","Só avisos","horário repetido, sem feed_info (RN03)","ACEITAVEL","GTFS"],
+  ["gtfs/fraco-falhas-importantes.zip","cm-braga","Falhas importantes","paragem fora, referências partidas (RN04)","FRACO","GTFS"],
+  ["gtfs/desatualizado-calendario-expirado.zip","cim-ave","Calendário expirado","rede da CIM do Ave, acabou a 30/06/2026 (RN01)","DESATUALIZADO","GTFS"],
+  ["gtfs/rejeitado-sem-paragens.zip","cm-braga","Sem stops.txt","falha bloqueante (RN05)","REJEITADO","GTFS"],
+  ["gtfs/bom-tudo-certo.zip","cm-guimaraes","Dataset sem licença","a Rede Guimabus não tem licença (RN07)","FRACO","GTFS"],
+  ["geojson/bom-tudo-certo.geojson","cm-braga","Tudo certo","parques de Braga, sem falhas (RN02)","BOM","GeoJSON"],
+  ["geojson/aceitavel-so-avisos.geojson","cm-braga","Só avisos","parque repetido (RN03)","ACEITAVEL","GeoJSON"],
+  ["geojson/fraco-falhas-importantes.geojson","cm-braga","Falhas importantes","parque em Lisboa, sem geometria (RN04)","FRACO","GeoJSON"],
+  ["geojson/desatualizado-validade-expirada.geojson","cm-braga","Validade expirada","valido_ate 30/06/2026 (RN01)","DESATUALIZADO","GeoJSON"],
+  ["geojson/rejeitado-sem-elementos.geojson","cm-braga","Sem elementos","coleção vazia (RN05)","REJEITADO","GeoJSON"],
+  ["geojson/ciclovias-famalicao.geojson","cm-famalicao","Ciclovias de Famalicão","linhas em vez de pontos, sem falhas","BOM","GeoJSON"],
+  ["csv/bom-tudo-certo.csv","cm-guimaraes","Tudo certo","contadores de Guimarães, sem falhas (RN02)","BOM","CSV"],
+  ["csv/aceitavel-so-avisos.csv","cm-guimaraes","Só avisos","contagem repetida (RN03)","ACEITAVEL","CSV"],
+  ["csv/fraco-falhas-importantes.csv","cm-guimaraes","Falhas importantes","hora inválida, valor em falta (RN04)","FRACO","CSV"],
+  ["csv/desatualizado-validade-expirada.csv","cm-guimaraes","Validade expirada","valido_ate 30/06/2026 (RN01)","DESATUALIZADO","CSV"],
+  ["csv/rejeitado-sem-dados.csv","cm-guimaraes","Sem dados","só o cabeçalho (RN05)","REJEITADO","CSV"],
+  ["csv/bom-tudo-certo.csv","cim-cavado","CSV enviado pela CIM do Cávado","só tem dataset GTFS","RECUSADO","CSV"],
+  ["kml/bom-tudo-certo.kml","cm-braga","Tudo certo","carregadores de Braga, sem falhas (RN02)","BOM","KML"],
+  ["kml/aceitavel-so-avisos.kml","cm-braga","Só avisos","posto sem nome (RN03)","ACEITAVEL","KML"],
+  ["kml/fraco-falhas-importantes.kml","cm-braga","Falhas importantes","posto em Lisboa, sem geometria (RN04)","FRACO","KML"],
+  ["kml/desatualizado-validade-expirada.kml","cm-braga","Validade expirada","TimeSpan acabou a 30/06/2026 (RN01)","DESATUALIZADO","KML"],
+  ["kml/rejeitado-sem-elementos.kml","cm-braga","Sem elementos","nenhum Placemark (RN05)","REJEITADO","KML"]];
+const FONTE = { // sigla, nome, cor de cada fonte de dados (as organizações que publicam no MAP)
+  "cm-braga":["BRG","Câmara Municipal de Braga","#2C5E8C"], "cm-guimaraes":["GMR","Câmara Municipal de Guimarães","#8C2F5D"],
+  "cm-barcelos":["BCL","Câmara Municipal de Barcelos","#8A6A1F"], "cm-famalicao":["VNF","Câmara Municipal de V. N. de Famalicão","#0E7C86"],
+  "cim-ave":["AVE","CIM do Ave","#26188A"], "cim-cavado":["CÁV","CIM do Cávado","#4E5B31"]};
 let fontesApi=[];
 function fonte(id){const f=FONTE[id]; if(f)return f; const a=fontesApi.find(x=>x.id===id);
   return [String(id||"?").toUpperCase().slice(0,4), a?a.nome:(id||"—"), "#5D6669"];}
-const fonteDoDataset=ds=>{const a=fontesApi.find(x=>x.dataset===ds); return a?a.id:(String(ds||"").split("-")[0]);};
-const sigla=(id,peq)=>{const [s,,c]=fonte(id); return `<span class="fb${peq?" p":""}" style="--c:${c}">${s}</span>`;};
+const fonteDoDataset=ds=>{const a=fontesApi.find(x=>(x.datasets||[]).some(d=>d.dataset===ds)); return a?a.id:"";};
+const sigla=(id,peq)=>{const [s,n,c]=fonte(id);
+  return FONTE[id]?`<span class="fb logo${peq?" p":""}" title="${esc(n)}"><img src="/imagens/fonte-${id}.png" alt="${esc(n)}"></span>`
+    :`<span class="fb${peq?" p":""}" style="--c:${c}">${s}</span>`;};
 const CORSELO = {BOM:"#2F7D55",ACEITAVEL:"#B07D0C",FRACO:"#D9530F",DESATUALIZADO:"#5B47A8",REJEITADO:"#C0281D"};
 
 let envios = [], destaque = null, etapaVista = 0, alvo = 0, portalOn = true, conhecidos = new Map();
@@ -532,14 +664,10 @@ function ha(iso){const s=Math.max(0,(Date.now()-new Date(iso))/1000);
 function cor(p){return p>=85?"#2F7D55":p>=60?"#B07D0C":"#D9530F";}
 function anel(p, grande, cs){
   const r=grande?36:19, c=2*Math.PI*r, v=p==null?0:p, sz=grande?84:46, w=grande?7:5;
-  const fundo=grande?"rgba(255,255,255,.18)":"#E3E7E9", traco=cs||(grande?"#fff":cor(v));
+  const fundo=grande?"rgba(255,255,255,.18)":"rgba(255,255,255,.14)", traco=cs||(grande?"#fff":cor(v));
   return `<div class="ring"><svg viewBox="0 0 ${sz} ${sz}"><circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${fundo}" stroke-width="${w}"/>
   <circle cx="${sz/2}" cy="${sz/2}" r="${r}" fill="none" stroke="${traco}" stroke-width="${w}" stroke-linecap="round"
    stroke-dasharray="${c}" stroke-dashoffset="${c*(1-v/100)}" style="transition:stroke-dashoffset .8s"/></svg><b>${p==null?"—":p}</b></div>`;}
-function seloHtml(e){
-  if(e.rejeitado||e.estado==="REJEITADO")return `<span class="selo s-REJEITADO">Rejeitado</span>`;
-  if(!e.selo)return `<span class="selo s-NONE">a avaliar</span>`;
-  return `<span class="selo s-${e.selo}">${SELO[e.selo]||e.selo}</span>`;}
 function toast(txt,c="#7fd08f"){const t=document.createElement("div");t.className="toast";t.innerHTML=`<i style="background:${c}"></i>${esc(txt)}`;
   $("#toasts").appendChild(t);setTimeout(()=>t.remove(),4200); while($("#toasts").children.length>3)$("#toasts").firstChild.remove();}
 async function j(url,opt){const r=await fetch(url,opt);return r.json();}
@@ -550,11 +678,11 @@ function pintarLog(){
    :`<div class="hint">Cada passo do envio aparece aqui: receção, validação, classificação, publicação e avisos.</div>`;}
 
 /* ---------- estações do pipeline */
-const PARAGENS=[[100,190],[300,150],[500,190],[700,150],[900,190]]; // pontos da estrada no SVG (1000×270)
+const PARAGENS=[[100,250],[300,175],[500,250],[700,175],[900,250]]; // pontos da estrada no SVG (1000×330)
 function montarEstacoes(){
   const el=$("#stations");
   ESTACOES.forEach(([k,n,s],i)=>{const d=document.createElement("div");d.className="st";d.id="st"+i;
-    d.style.left=PARAGENS[i][0]/10+"%"; d.style.top=(PARAGENS[i][1]-15)/270*100+"%";
+    d.style.left=PARAGENS[i][0]/10+"%"; d.style.top=(PARAGENS[i][1]-17-40)/290*100+"%";
     d.innerHTML=`<div class="placa"><div class="ic">${ICON[k]}</div><div><b>${n}</b><small>${s}</small></div></div><i class="poste"></i>`;el.appendChild(d);});
 }
 // o autocarro (o envio) desliza pela estrada até à paragem atual
@@ -622,7 +750,7 @@ async function enviar(blob,nome,fonte){
     el.innerHTML=`<div class="t">${r.status} Aceite · ${(ms/1000).toLocaleString("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:2})} s</div>
       <b>${esc(nome)}</b> recebido como ${esc(d.formato)}. A validação segue por mensagem no tópico <i>envios</i>
       — o operador não fica à espera (DC2, RNF17).`;
-    destaque={id:d.id,ficheiro:nome,dataset:d.dataset,estado:"EM_VALIDACAO"}; etapaVista=1; pintarPipeline(); infoPipeline();
+    destaque={id:d.id,ficheiro:nome,fonte,dataset:d.dataset,estado:"EM_VALIDACAO"}; etapaVista=1; pintarPipeline(); infoPipeline();
     conhecidos.set(d.id,"EM_VALIDACAO");
     evento(`<b>${esc(nome)}</b> recebido em ${(ms/1000).toLocaleString("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:2})} s → tópico <i>envios</i>`,"#7CB0DF");
     carregar();
@@ -631,9 +759,43 @@ async function enviar(blob,nome,fonte){
     evento(`<b>${esc(nome)}</b> recusado: ${esc(d.erro||r.status)}`,"#FF7A66");
   }
 }
-function siglaFonte(){$("#fonteSigla").innerHTML=$("#fonte").value?sigla($("#fonte").value):"";}
+const ROTA={GTFS:"rota-gtfs",GeoJSON:"rota-geojson",CSV:"rota-csv",KML:"rota-kml"};
+let abaExemplos="GTFS";
+function pintarExemplos(){
+  const formatos=Object.keys(ROTA), lista=EXEMPLOS.filter(x=>x[5]===abaExemplos);
+  $("#quick").innerHTML=`<div class="abas" role="tablist">${formatos.map(f=>`<button class="aba${f===abaExemplos?" on":""}" role="tab"
+      aria-selected="${f===abaExemplos}" data-aba="${f}">${f}<i>${EXEMPLOS.filter(x=>x[5]===f).length}</i></button>`).join("")}</div>
+    <div class="rota-ex">Validado pela <b>${ROTA[abaExemplos]}</b> (DC3), nas cinco dimensões</div>
+    <div class="grupo">Cenário<span>resultado esperado</span></div>
+    <div class="qlista">${lista.map(([f,fo,t,s,r])=>`<button class="qbtn" data-f="${f}" data-fo="${fo}"><span>${t}<small>${sigla(fo,1)}${s}</small></span>
+      <span class="selo s-${r}">${r==="REJEITADO"?"Rejeitado":r==="RECUSADO"?"Recusado":SELO[r]}</span></button>`).join("")}</div>`;
+  document.querySelectorAll("#quick .aba").forEach(b=>b.onclick=()=>{abaExemplos=b.dataset.aba;pintarExemplos();});
+  document.querySelectorAll("#quick .qbtn").forEach(b=>b.onclick=()=>exemplo(b.dataset.f,b.dataset.fo));
+}
+const nomeFormato=f=>f==="GEOJSON"?"GeoJSON":f;
+// seletor da fonte: lista própria (a lista nativa do <select> não se pode estilizar); o <select> fica escondido
+function pintarEscolha(){
+  $("#fonteLista").innerHTML=fontesApi.map(f=>`<li role="option" tabindex="-1" data-id="${esc(f.id)}" aria-selected="false">${sigla(f.id)}
+    <span class="en"><b>${esc(f.nome)}</b><span class="fmts">${(f.datasets||[]).map(d=>`<span>${nomeFormato(d.formato)}</span>`).join("")}</span></span>${ICON.ok.replace("<svg",'<svg class="ok-ic"')}</li>`).join("");
+  document.querySelectorAll("#fonteLista li").forEach(li=>{li.onclick=()=>escolherFonte(li.dataset.id);
+    li.onkeydown=e=>{const l=[...document.querySelectorAll("#fonteLista li")],i=l.indexOf(li);
+      if(e.key==="ArrowDown"){e.preventDefault();(l[i+1]||l[0]).focus();}
+      else if(e.key==="ArrowUp"){e.preventDefault();(l[i-1]||l[l.length-1]).focus();}
+      else if(e.key==="Enter"||e.key===" "){e.preventDefault();escolherFonte(li.dataset.id);}
+      else if(e.key==="Escape"){e.stopPropagation();abrirEscolha(false);$("#fonteBtn").focus();}};});
+}
+function abrirEscolha(on){$("#fonteLista").hidden=!on; $("#fonteBtn").setAttribute("aria-expanded",on);
+  if(on){(document.querySelector('#fonteLista li[aria-selected="true"]')||document.querySelector("#fonteLista li"))?.focus();}}
+function escolherFonte(id){$("#fonte").value=id; siglaFonte(); abrirEscolha(false); $("#fonteBtn").focus();}
+$("#fonteBtn").onclick=()=>abrirEscolha($("#fonteLista").hidden);
+document.addEventListener("click",e=>{if(!$("#escolha").contains(e.target))abrirEscolha(false);});
+function siglaFonte(){const v=$("#fonte").value; $("#fonteSigla").innerHTML=v?sigla(v):"";
+  const f=fontesApi.find(x=>x.id===v), ds=(f&&f.datasets)||[];
+  $("#fonteNome").textContent=f?f.nome:"";
+  $("#fonteSub").textContent=ds.length?`${ds.length} ${ds.length===1?"dataset":"datasets"}: ${ds.map(d=>nomeFormato(d.formato)).join(", ")}`:"";
+  document.querySelectorAll("#fonteLista li").forEach(li=>li.setAttribute("aria-selected",li.dataset.id===v));}
 async function exemplo(nome,fonte){
-  const b=await (await fetch("/exemplos/"+nome)).blob(); $("#fonte").value=fonte; siglaFonte(); enviar(b,nome,fonte);}
+  const b=await (await fetch("/exemplos/"+nome)).blob(); $("#fonte").value=fonte; siglaFonte(); enviar(b,nome.split("/").pop(),fonte);}
 
 /* ---------- dados */
 async function carregar(){
@@ -684,33 +846,41 @@ function pintarLista(novos){
     ${sigla(fid)}
     <div style="min-width:0"><div class="nm">${esc(e.ficheiro)}</div>
       <div class="meta"><span class="fn" style="--c:${fcor}">${esc(fnome)}</span> · ${e.formato==="GEOJSON"?"GeoJSON":esc(e.formato)} · ${ha(e.recebidoEm)}</div>
-      <div class="estado e-${e.estado}"><span class="ei">${ic}</span>${ESTADO[e.estado]||e.estado}<small>· ${sub}</small></div></div>
-    <div class="sel">${anel(rej?0:(e.pontuacao??null),false,c)}<div><b class="nm2" style="color:${s?c:"#5D6669"}">${rej?"Rejeitado":(SELO[s]||"a avaliar")}</b><small>${rej?"falha bloqueante":nf}</small></div></div>
+      <div class="estado e-${e.estado}"><span class="ei">${ic}</span>${ESTADO[e.estado]||e.estado}${e.estado==="PUBLICADO"||e.estado==="EM_VALIDACAO"?"":`<small>· ${sub}</small>`}</div></div>
+    <div class="sel">${s?`<span class="selo-l" style="--s:${c}">${rej?"Rejeitado":SELO[s]}${rej?"":`<b>${e.pontuacao??"—"}</b>`}</span>`:`<span class="selo-l vazio-s">a avaliar</span>`}<small>${rej?"falha bloqueante":nf}</small></div>
     <span class="seg" title="Ver detalhe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>`;}).join("");
   document.querySelectorAll(".row").forEach(r=>r.onclick=()=>abrir(r.dataset.id));
 }
 const ROSETA=(()=>{let p="";for(let i=0;i<32;i++){const a=-Math.PI/2+i*Math.PI/16,r=i%2?37:42;p+=(i?"L":"M")+(50+r*Math.cos(a)).toFixed(1)+" "+(50+r*Math.sin(a)).toFixed(1);}return p+"Z";})();
 let chaveCat="";
+// velocímetro: 40 segmentos num arco de 240°, com um degradê de várias cores; os números da escala ficam por fora do arco
 function pintarCatalogo(cat){
-  const chave=JSON.stringify(cat.map(c=>[c.dataset,c.selo,c.pontuacao]));
+  const chave=JSON.stringify([cat.map(c=>[c.dataset,c.selo,c.pontuacao]),fontesApi.length]);
   if(chave!==chaveCat){ chaveCat=chave;
-    $("#cat").innerHTML=cat.length?`<div class="selos">${cat.map((c,i)=>{const fid=fonteDoDataset(c.dataset),[,fn]=fonte(fid),s=CORSELO[c.selo]||"#5D6669";
-      return `<div class="ds" style="--s:${s}"><div class="ros2" style="--p:${(c.pontuacao||0)/100}"><svg viewBox="0 0 100 100">
-        <defs><clipPath id="rc${i}"><circle cx="50" cy="50" r="29"/></clipPath></defs>
-        <path d="${ROSETA}" fill="${s}" stroke="${s}" stroke-width="3" stroke-linejoin="round"/>
-        <circle cx="50" cy="50" r="29" fill="#1F2324" fill-opacity=".7"/>
-        <rect class="agua" x="21" y="21" width="58" height="58" fill="${s}" clip-path="url(#rc${i})"/>
-        <circle cx="50" cy="50" r="29" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.6"/></svg><b>${c.pontuacao}</b></div>
-        <div class="tx"><span class="selo">${SELO[c.selo]||c.selo}</span>
-        <b class="fnm">${esc(fn)}</b><small>${sigla(fid,1)} ${esc(c.dataset)} · <span class="quando"></span></small></div></div>`;}).join("")}</div>`
-      :`<div class="hint">Ainda nenhum dataset classificado.</div>`;}
-  document.querySelectorAll("#cat .quando").forEach((q,i)=>{if(cat[i])q.textContent=ha(cat[i].atualizadoEm);});
+    const porDs=new Map(cat.map(c=>[c.dataset,c]));
+    // fontes pela ordem do mapa FONTE; datasets registados de cada uma, com ou sem selo
+    const ids=[...Object.keys(FONTE),...fontesApi.map(f=>f.id).filter(id=>!FONTE[id])];
+    const grupos=ids.map(id=>{const f=fontesApi.find(x=>x.id===id);
+      const ds=f?f.datasets:cat.filter(c=>c.fonte===id).map(c=>({dataset:c.dataset,formato:c.formato,nome:c.nome}));
+      return ds.length?{id,ds}:null;}).filter(Boolean);
+    $("#cat").innerHTML=grupos.length?`<div class="grupos">${grupos.map(g=>`<div class="gfonte" style="--n:${Math.min(g.ds.length,3)}">
+      <div class="gc">${sigla(g.id)}<div><b>${esc(fonte(g.id)[1])}</b><small>${g.ds.length} dataset${g.ds.length>1?"s":""}</small></div></div>
+      <div class="dss">${g.ds.map(d=>{const c=porDs.get(d.dataset),fmt=String(d.formato||"").replace("GEOJSON","GeoJSON"),
+          nome=`<span class="dn">${esc(d.nome||d.dataset)}<span class="fmt">${fmt}</span></span>`,
+          aro=(p)=>`<div class="an"><svg viewBox="0 0 132 132" aria-hidden="true"><circle class="tr" cx="66" cy="66" r="50"/>${p>0?`<circle class="vl" cx="66" cy="66" r="50" stroke="var(--s)"/>`:""}</svg><div class="mio"><b>${p==null?"—":p}</b><small>PONTOS</small></div></div>`;
+        if(!c)return `<div class="ds sem" style="--s:#5D6669">${nome}<div class="sv">${aro(null)}<div class="se"><b>Sem envios</b><small>ainda sem selo</small></div></div><span class="quando">ainda não foi classificado</span></div>`;
+        const p=c.pontuacao||0,cs=CORSELO[c.selo]||"#5D6669",off=(314.2*(1-p/100)).toFixed(1);
+        return `<div class="ds" style="--s:${cs};--off:${off}" title="${esc(d.dataset)}">${nome}
+          <div class="sv">${aro(p)}<div class="se"><b>${SELO[c.selo]||c.selo}</b>${c.indicacaoNap?`<small class="nap"><i></i>indicado para o NAP</small>`:`<small><i></i>sem indicação para o NAP</small>`}</div></div>
+          <span class="quando" data-em="${esc(c.atualizadoEm)}"></span></div>`;}).join("")}</div>
+    </div>`).join("")}</div>`:`<div class="hint">Ainda nenhum dataset registado.</div>`;}
+  document.querySelectorAll("#cat .quando[data-em]").forEach(q=>{q.textContent="atualizado "+ha(q.dataset.em);});
 }
 function pintarAvisos(av){
   const TAG={ENVIO_REJEITADO:["r","Rejeitado"],SELO_FRACO:["a","Selo Fraco"],SELO_DESATUALIZADO:["a","Desatualizado"],VALIDADE_A_EXPIRAR:["a","Preventivo"]};
   $("#avisos").innerHTML=av.length?av.map(a=>`<div class="aviso"><div class="ah"><span class="tag ${(TAG[a.tipo]||["a"])[0]}">
     ${(TAG[a.tipo]||["a","Aviso"])[1]}</span>${sigla(fonteDoDataset(a.dataset),1)}<b>${esc(a.destinatario)}</b><small>${ha(a.enviadoEm)}</small></div>
-    <p>${esc(a.texto.split(" Relatório:")[0])}</p></div>`).join("")
+    <p>${esc(a.texto.split(" Relatório:")[0]).replace(/\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g,"$1…")}</p></div>`).join("")
     :`<div class="hint">Sem avisos. Os publicadores são avisados quando um envio é rejeitado, tem selo Fraco ou Desatualizado, ou o calendário está a expirar (RN10).</div>`;
 }
 
@@ -721,27 +891,39 @@ async function abrir(id){
   const dims=c.porDimensao||{};
   const grupos={}; (d.falhas||[]).forEach(f=>{(grupos[f.dimensao]=grupos[f.dimensao]||[]).push(f);});
   const NOMES={completude:"Completude",valores:"Valores",atualidade:"Atualidade",consistencia:"Consistência",conformidade:"Conformidade",regularidade:"Regularidade"};
+  const cs=CORSELO[selo]||"#5D6669", nf=d.falhas.length, fid=d.fonte;
+  const ec={PUBLICADO:"#6FD39A",REJEITADO:"#FF7A66",A_AGUARDAR_PUBLICACAO:"#E5C250",A_AGUARDAR_METADADOS:"#E5C250"};
+  const chaveEstado=Object.keys(ESTADO).find(k=>ESTADO[k]===d.estado)||d.estado;
   $("#drawer").innerHTML=`
-   <div class="dh"><button class="x" onclick="fechar()">×</button>
-     <span class="chip c-${Object.keys(ESTADO).find(k=>ESTADO[k]===d.estado)||""}" style="background:rgba(255,255,255,.14);color:#fff">${esc(d.estado)}</span>
+   <div class="dh">
+     <div class="topo-d"><span class="estado-d" style="--ec:${ec[chaveEstado]||"#7CB0DF"}">${esc(d.estado)}</span>
+       <button class="x" onclick="fechar()" aria-label="Fechar">×</button></div>
      <h3>${esc(d.ficheiro)}</h3>
-     <div class="meta">${esc(d.dataset)} · ${esc(d.formato)} · ${(d.tamanho/1024).toLocaleString("pt-PT",{maximumFractionDigits:1})} KB · fonte ${esc(d.fonte)}</div>
-     <div class="big">${anel(rej?0:(c.pontuacao??null),true)}
-       <div><span class="selo s-${selo}" style="font-size:14px;padding:7px 14px">${rej?"Rejeitado":(SELO[c.selo]||"a avaliar")}</span>
-       <div class="meta" style="margin-top:8px">Regras versão ${esc(c.versaoRegras||"—")} · ${d.falhas.length} falha${d.falhas.length===1?"":"s"}${c.indicacaoNap===undefined?"":` · ${c.indicacaoNap?"indicado para o NAP":"não indicado para o NAP"} (RN06)`}</div></div></div>
+     <div class="etiquetas">${sigla(fid,1)}<span>${esc(fonte(fid)[1])}</span><span>${esc(d.dataset)}</span>
+       <span>${d.formato==="GEOJSON"?"GeoJSON":esc(d.formato)}</span><span>${(d.tamanho/1024).toLocaleString("pt-PT",{maximumFractionDigits:1})} KB</span></div>
+     <div class="resumo">${anel(rej?0:(c.pontuacao??null),true,c.pontuacao==null&&!rej?null:cs)}
+       <div><span class="selo s-${selo}">${rej?"Rejeitado":(SELO[c.selo]||"a avaliar")}</span>
+         <div class="factos">
+           <div>Falhas<b>${nf}</b></div>
+           <div>Indicado para o NAP<b>${c.indicacaoNap===undefined?"—":c.indicacaoNap?"sim":"não"}</b></div>
+           <div>Versão das regras<b>${esc(c.versaoRegras||"—")}</b></div>
+         </div></div>
+     </div>
    </div>
-   <div class="dsec"><h4>Pontuação por dimensão</h4>
-     ${Object.keys(NOMES).map(k=>{const v=dims[k];return `<div class="dim"><span>${NOMES[k]}</span><div class="bar"><i data-w="${v??0}" style="background:${cor(v??0)}"></i></div><b>${v??"—"}</b></div>`;}).join("")}
-   </div>
-   <div class="dsec"><h4>Falhas encontradas</h4>
-     ${d.falhas.length?Object.entries(grupos).map(([k,fs])=>`<div class="hint" style="margin:10px 0 6px">${NOMES[k]||k}</div>`+
-       fs.map(f=>`<div class="falha g-${f.gravidade}"><div class="cod">${esc(f.regra)}</div><div>${esc(f.mensagem)}<br>
-       <small>${esc(f.gravidade)}${f.ficheiro?` · ${esc(f.ficheiro)}`:""}${f.linha?`, linha ${f.linha}`:""}</small></div></div>`).join("")).join("")
-       :`<div class="ok">${ICON.ok} Nenhuma falha: o ficheiro cumpre todas as regras.</div>`}
-   </div>
-   <div class="dsec"><h4>Histórico do envio</h4><div class="tl">
-     ${d.historico.map(h=>`<div class="p"><b>${esc(h.estado)}</b><small>${new Date(h.em).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} · ${esc(h.motivo||"")}</small></div>`).join("")}
-   </div></div>`;
+   <div class="corpo-d">
+     <section class="dsec"><div class="hd2"><h4>Pontuação por dimensão</h4><span>de 0 a 100</span></div>
+       ${Object.keys(NOMES).map(k=>{const v=dims[k];return `<div class="dim"><span>${NOMES[k]}</span><div class="bar"><i data-w="${v??0}" style="background:${cor(v??0)}"></i></div><b>${v??"—"}</b></div>`;}).join("")}
+     </section>
+     <section class="dsec"><div class="hd2"><h4>Falhas encontradas</h4><span>${nf} ${nf===1?"falha":"falhas"}</span></div>
+       ${nf?Object.entries(grupos).map(([k,fs])=>`<div class="gdim"><span>${NOMES[k]||k}</span><span>${fs.length}</span></div>`+
+         fs.map(f=>`<div class="falha g-${f.gravidade}"><div class="cod">${esc(f.regra)}</div><div>${esc(f.mensagem)}
+         <small>${esc(f.gravidade)}${f.ficheiro?` · ${esc(f.ficheiro)}`:""}${f.linha?`, linha ${f.linha}`:""}</small></div></div>`).join("")).join("")
+         :`<div class="ok">${ICON.ok} Nenhuma falha: o ficheiro cumpre todas as regras.</div>`}
+     </section>
+     <section class="dsec"><div class="hd2"><h4>Histórico do envio</h4><span>${d.historico.length} ${d.historico.length===1?"passo":"passos"}</span></div>
+       <div class="tl">${d.historico.map(h=>`<div class="p"><b>${esc(h.estado)}</b><small>${new Date(h.em).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} · ${esc(h.motivo||"")}</small></div>`).join("")}</div>
+     </section>
+   </div>`;
   $("#veu").classList.add("on"); $("#drawer").classList.add("on");
   setTimeout(()=>document.querySelectorAll(".bar i").forEach(i=>i.style.width=i.dataset.w+"%"),60);
 }
@@ -765,12 +947,9 @@ $("#pSw").onclick=async()=>{await fetch("/api/demo/portal/disponivel?valor="+(!p
 /* ---------- arranque */
 async function iniciar(){
   montarEstacoes(); pintarLog();
-  try{const fs=await j("/api/fontes"); fontesApi=fs; $("#fonte").innerHTML=fs.map(f=>`<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join(""); siglaFonte();}catch(e){}
+  try{const fs=await j("/api/fontes"); fontesApi=fs; $("#fonte").innerHTML=fs.map(f=>`<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join(""); pintarEscolha(); siglaFonte();}catch(e){}
   $("#fonte").onchange=siglaFonte;
-  $("#quick").innerHTML=[...new Set(EXEMPLOS.map(x=>x[5]))].map(g=>`<div class="grupo">${g}<span>resultado esperado</span></div>
-    <div class="qlista">${EXEMPLOS.filter(x=>x[5]===g).map(([f,fo,t,s,r])=>`<button class="qbtn" data-f="${f}" data-fo="${fo}"><span>${t}<small>${sigla(fo,1)}${s}</small></span>
-    <span class="selo s-${r}">${r==="REJEITADO"?"Rejeitado":SELO[r]}</span></button>`).join("")}</div>`).join("");
-  document.querySelectorAll(".qbtn").forEach(b=>b.onclick=()=>exemplo(b.dataset.f,b.dataset.fo));
+  pintarExemplos();
   const drop=$("#drop"), file=$("#file");
   drop.onclick=()=>file.click();
   file.onchange=()=>{if(file.files[0])enviar(file.files[0],file.files[0].name,$("#fonte").value);};

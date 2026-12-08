@@ -44,33 +44,37 @@ esperar_estado() {
 psql_mapq() { MSYS_NO_PATHCONV=1 docker compose exec -T postgres psql -U mapq -d mapq -c "$1" 2>/dev/null || nota "(corra na pasta do docker-compose.yml para ver a base de dados)"; }
 
 titulo "S1/S2 — GTFS válido: 202 Aceite logo; selo Bom e indicação NAP (RN02, RN06)"
-R=$(enviar tub demo-tub "$DIR/gtfs-valido.zip"); echo "$R"; ID1=$(echo "$R" | id_de)
+R=$(enviar cm-braga demo-cm-braga "$DIR/gtfs/bom-tudo-certo.zip"); echo "$R"; ID1=$(echo "$R" | id_de)
 esperar; resumo "$ID1"
 
 titulo "RN05 — GTFS sem stops.txt: falha Bloqueante, rejeitado e publicador avisado"
-R=$(enviar tub demo-tub "$DIR/gtfs-sem-paragens.zip"); echo "$R"; ID2=$(echo "$R" | id_de)
+R=$(enviar cm-braga demo-cm-braga "$DIR/gtfs/rejeitado-sem-paragens.zip"); echo "$R"; ID2=$(echo "$R" | id_de)
 esperar; resumo "$ID2"
 
 titulo "UC5.1 2a — o mesmo problema outra vez: junta-se ao alerta aberto, sem novo email"
-R=$(enviar tub demo-tub "$DIR/gtfs-sem-paragens.zip"); ID2b=$(echo "$R" | id_de)
+R=$(enviar cm-braga demo-cm-braga "$DIR/gtfs/rejeitado-sem-paragens.zip"); ID2b=$(echo "$R" | id_de)
 esperar; resumo "$ID2b"
 
 titulo "RN04 — GTFS com falhas Importantes: publicado com selo Fraco, sem NAP, publicador avisado (RN06)"
-R=$(enviar tub demo-tub "$DIR/gtfs-com-falhas.zip"); echo "$R"; ID3=$(echo "$R" | id_de)
+R=$(enviar cm-braga demo-cm-braga "$DIR/gtfs/fraco-falhas-importantes.zip"); echo "$R"; ID3=$(echo "$R" | id_de)
 esperar; resumo "$ID3"
 
+titulo "RN03 — GTFS só com Avisos (horário repetido, sem feed_info.txt): selo Aceitável, indicado para o NAP"
+R=$(enviar cm-braga demo-cm-braga "$DIR/gtfs/aceitavel-so-avisos.zip"); echo "$R"; IDA=$(echo "$R" | id_de)
+esperar; resumo "$IDA"
+
 titulo "RN01 — calendário expirado: publicado com selo Desatualizado e aviso (RN06)"
-R=$(enviar avic demo-avic "$DIR/gtfs-expirado.zip"); echo "$R"; ID4=$(echo "$R" | id_de)
+R=$(enviar cim-ave demo-cim-ave "$DIR/gtfs/desatualizado-calendario-expirado.zip"); echo "$R"; ID4=$(echo "$R" | id_de)
 esperar; resumo "$ID4"
 
-titulo "RN07 — dataset sem licença nos metadados: falha Importante de conformidade, selo Fraco"
-R=$(enviar cmg demo-cmg "$DIR/gtfs-valido.zip"); echo "$R"; ID5=$(echo "$R" | id_de)
+titulo "RN07 — dataset sem licença nos metadados (Rede Guimabus): falha Importante de conformidade, selo Fraco"
+R=$(enviar cm-guimaraes demo-cm-guimaraes "$DIR/gtfs/bom-tudo-certo.zip"); echo "$R"; ID5=$(echo "$R" | id_de)
 esperar; resumo "$ID5"
 
 titulo "S3 — o Portal MAP cai: o envio fica \"a aguardar publicação\"; a validação continua (RNF19)"
 curl -s -X POST "$CKAN/simulador/disponivel?valor=false"; echo
-R=$(enviar tub demo-tub "$DIR/gtfs-valido.zip"); ID6=$(echo "$R" | id_de)
-R=$(enviar avic demo-avic "$DIR/gtfs-valido.zip"); ID7=$(echo "$R" | id_de)
+R=$(enviar cm-braga demo-cm-braga "$DIR/gtfs/bom-tudo-certo.zip"); ID6=$(echo "$R" | id_de)
+R=$(enviar cm-barcelos demo-cm-barcelos "$DIR/gtfs/bom-tudo-certo.zip"); ID7=$(echo "$R" | id_de)
 esperar 8
 echo "envio 6: $(estado_de "$ID6")   (validado e classificado; aguarda o portal)"
 echo "envio 7: $(estado_de "$ID7")   (validado e classificado; espera a sua vez no tópico prontos-a-publicar)"
@@ -83,32 +87,48 @@ esperar_estado "$ID7" "publicado" 12
 
 titulo "UC2.6.2 3a — o portal publica a versão mas falha nos metadados: \"a aguardar metadados\""
 curl -s -X POST "$CKAN/simulador/metadados?valor=false"; echo
-R=$(enviar tub demo-tub "$DIR/gtfs-valido.zip"); ID8=$(echo "$R" | id_de)
+R=$(enviar cm-braga demo-cm-braga "$DIR/gtfs/bom-tudo-certo.zip"); ID8=$(echo "$R" | id_de)
 esperar 8
 echo "envio 8: $(estado_de "$ID8")"
 curl -s -X POST "$CKAN/simulador/metadados?valor=true"; echo
 esperar_estado "$ID8" "publicado" 12
 
 titulo "RNF19, DC6 — uma mensagem estragada no tópico envios vai para os rejeitados e não para o pipeline"
-printf 'tub-gtfs:isto nao e json\n' | MSYS_NO_PATHCONV=1 docker compose exec -T kafka-1 /opt/kafka/bin/kafka-console-producer.sh \
+printf 'braga-rede-tp:isto nao e json\n' | MSYS_NO_PATHCONV=1 docker compose exec -T kafka-1 /opt/kafka/bin/kafka-console-producer.sh \
   --bootstrap-server kafka-1:9092 --topic envios --property parse.key=true --property key.separator=: \
   || nota "(corra na pasta do docker-compose.yml para escrever no Kafka)"
-R=$(enviar tub demo-tub "$DIR/gtfs-valido.zip"); ID9=$(echo "$R" | id_de)
-nota "O envio seguinte, na mesma partição (dataset tub-gtfs), é validado e publicado normalmente:"
+R=$(enviar cm-braga demo-cm-braga "$DIR/gtfs/bom-tudo-certo.zip"); ID9=$(echo "$R" | id_de)
+nota "O envio seguinte, na mesma partição (dataset braga-rede-tp), é validado e publicado normalmente:"
 esperar_estado "$ID9" "publicado" 8
 echo "No tópico rejeitados, com o motivo (guardado 30 dias):"
 MSYS_NO_PATHCONV=1 docker compose exec -T kafka-1 /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server kafka-1:9092 \
   --topic rejeitados --from-beginning --timeout-ms 5000 2>/dev/null | tail -3 || true
 
-titulo "RFT03 — tentativas recusadas ficam registadas (fonte desconhecida, formato não suportado)"
-enviar intrusa errada "$DIR/gtfs-valido.zip"
+titulo "RFT03 — tentativas recusadas ficam registadas (fonte desconhecida, formato não suportado, formato sem dataset)"
+enviar intrusa errada "$DIR/gtfs/bom-tudo-certo.zip"
 printf 'isto não é um formato aceite' > "${TMPDIR:-/tmp}/mapq-texto.bin"
-enviar tub demo-tub "${TMPDIR:-/tmp}/mapq-texto.bin"
+enviar cm-braga demo-cm-braga "${TMPDIR:-/tmp}/mapq-texto.bin"
+nota "A CIM do Cávado só tem um dataset GTFS: um CSV dela é recusado à entrada (422), sem estragar o selo do cim-cavado-rede-tp"
+enviar cim-cavado demo-cim-cavado "$DIR/csv/bom-tudo-certo.csv"
 psql_mapq "SELECT fonte, nome_ficheiro, codigo_http, motivo FROM tentativas_recusadas ORDER BY id"
 
-titulo "Outros formatos: rota própria de cada formato (DC3)"
-enviar cmb demo-cmb "$DIR/paragens.geojson"
-enviar cmb demo-cmb "$DIR/ocupacao.csv"
+titulo "Outros formatos: rota própria de cada formato (DC3), com as mesmas cinco verificações e os mesmos cinco casos"
+nota "GeoJSON: Parques de Estacionamento de Braga; CSV: Contadores de Mobilidade de Guimarães; KML: Pontos de Carregamento de Braga"
+for caso in rejeitado-sem-elementos desatualizado-validade-expirada fraco-falhas-importantes aceitavel-so-avisos bom-tudo-certo; do
+  enviar cm-braga demo-cm-braga "$DIR/geojson/$caso.geojson" | head -1
+done
+for caso in rejeitado-sem-dados desatualizado-validade-expirada fraco-falhas-importantes aceitavel-so-avisos bom-tudo-certo; do
+  enviar cm-guimaraes demo-cm-guimaraes "$DIR/csv/$caso.csv" | head -1
+done
+for caso in rejeitado-sem-elementos desatualizado-validade-expirada fraco-falhas-importantes aceitavel-so-avisos bom-tudo-certo; do
+  enviar cm-braga demo-cm-braga "$DIR/kml/$caso.kml" | head -1
+done
+nota "Ciclovias de Famalicão (GeoJSON com linhas) e a rede da CIM do Cávado, para todos os datasets terem selo"
+enviar cm-famalicao demo-cm-famalicao "$DIR/geojson/ciclovias-famalicao.geojson" | head -1
+enviar cim-cavado demo-cim-cavado "$DIR/gtfs/bom-tudo-certo.zip" | head -1
+sleep 6
+psql_mapq "SELECT e.nome_ficheiro, e.dataset, CASE WHEN c.bloqueante THEN 'REJEITADO' ELSE c.selo END AS selo, c.pontuacao FROM envios e LEFT JOIN classificacoes c ON c.envio_id = e.id WHERE e.formato <> 'GTFS' ORDER BY e.recebido_em"
+psql_mapq "SELECT dataset, fonte, formato, selo, pontuacao FROM catalogo ORDER BY fonte, dataset"
 
 titulo "O que chegou ao Portal MAP (simulado): versões e metadados (selo, pontuação, NAP)"
 if command -v jq >/dev/null; then curl -s "$CKAN/simulador/publicados" | jq '.datasets'; else

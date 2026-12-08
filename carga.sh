@@ -8,13 +8,13 @@ set -euo pipefail
 N=${1:-100}
 P=${2:-10}
 API=${API:-http://localhost:8081}
-FICHEIRO="$(cd "$(dirname "$0")" && pwd)/exemplos/gtfs-valido.zip"
+FICHEIRO="$(cd "$(dirname "$0")" && pwd)/exemplos/gtfs/bom-tudo-certo.zip"
 SAIDA=$(mktemp)
 
 echo "A enviar $N envios, $P de cada vez..."
 INICIO=$(date +%s)
 seq "$N" | xargs -P "$P" -I{} curl -s -o /dev/null -w '%{http_code} %{time_total}\n' -X POST "$API/api/envios" \
-  -H "X-Fonte: tub" -H "X-Chave: demo-tub" -H "X-Nome-Ficheiro: carga-{}.zip" -H "Content-Type: application/octet-stream" --data-binary @"$FICHEIRO" >> "$SAIDA"
+  -H "X-Fonte: cm-braga" -H "X-Chave: demo-cm-braga" -H "X-Nome-Ficheiro: carga-{}.zip" -H "Content-Type: application/octet-stream" --data-binary @"$FICHEIRO" >> "$SAIDA"
 FIM=$(date +%s)
 
 echo "Respostas por código HTTP:"

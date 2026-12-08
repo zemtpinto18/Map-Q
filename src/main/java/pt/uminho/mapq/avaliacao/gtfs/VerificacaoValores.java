@@ -17,7 +17,7 @@ public final class VerificacaoValores implements VerificacaoGtfs {
     static final Pattern HORA = Pattern.compile("^([0-9]|[0-3][0-9]|4[0-7]):[0-5][0-9]:[0-5][0-9]$");
     static final DateTimeFormatter DATA = DateTimeFormatter.BASIC_ISO_DATE;
     /** Caixa aproximada da região do Minho (Viana do Castelo, Braga e envolvente). */
-    static final double LAT_MIN = 41.25, LAT_MAX = 42.20, LON_MIN = -8.95, LON_MAX = -7.85;
+    public static final double LAT_MIN = 41.25, LAT_MAX = 42.20, LON_MIN = -8.95, LON_MAX = -7.85;
 
     @Override
     public Dimensao dimensao() {

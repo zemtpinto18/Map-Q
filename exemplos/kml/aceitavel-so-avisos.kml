@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+  <Document>
+    <name>Pontos de Carregamento Elétrico de Braga</name>
+    <TimeSpan><begin>2026-01-01</begin><end>2027-12-31</end></TimeSpan>
+    <Placemark id="pc-avcentral">
+      <name>Avenida Central</name>
+      <description>2 tomadas · 22 kW</description>
+      <Point><coordinates>-8.4211,41.5507</coordinates></Point>
+    </Placemark>
+    <Placemark id="pc-camara">
+      <name>Praça do Município</name>
+      <description>2 tomadas · 22 kW</description>
+      <Point><coordinates>-8.4264,41.5508</coordinates></Point>
+    </Placemark>
+    <Placemark id="pc-estacao">
+      <name>Estação de Braga</name>
+      <description>2 tomadas · 50 kW</description>
+      <Point><coordinates>-8.4342,41.5482</coordinates></Point>
+    </Placemark>
+    <Placemark id="pc-uminho">
+      <name>Universidade do Minho (Gualtar)</name>
+      <description>2 tomadas · 22 kW</description>
+      <Point><coordinates>-8.397,41.5611</coordinates></Point>
+    </Placemark>
+    <Placemark id="pc-bomjesus">
+      <description>2 tomadas · 22 kW</description>
+      <Point><coordinates>-8.3772,41.5545</coordinates></Point>
+    </Placemark>
+  </Document>
+</kml>

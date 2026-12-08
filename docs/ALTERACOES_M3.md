@@ -19,7 +19,7 @@ docker compose up --build
 - *Antes*: o selo vinha da pontuação (Bom a partir de 85, Aceitável a partir de 60, Fraco abaixo).
 - *Agora*: segue a ordem da secção 7.5 do M1: Bloqueante → rejeitado (RN05); calendário expirado → Desatualizado
   (RN01); alguma falha Importante → Fraco (RN04); só Avisos → Aceitável (RN03); sem falhas → Bom (RN02).
-- *Porquê*: é o que está no M1. Com a regra antiga, o `gtfs-com-falhas.zip` (linhas, viagens e paragens
+- *Porquê*: é o que está no M1. Com a regra antiga, o `gtfs/fraco-falhas-importantes.zip` (linhas, viagens e paragens
   inexistentes) ficava Aceitável; agora fica Fraco.
 - *Onde*: `avaliacao/ClassificadorQualidade.java`.
 
@@ -52,7 +52,7 @@ docker compose up --build
 **1.6 Licença do dataset (RN07, UC2.5 passo 2).**
 - *Antes*: não era verificada.
 - *Agora*: a ficha de cada dataset no Catálogo tem a licença; sem licença há uma falha Importante (F06). Para a
-  demonstração há uma fonte nova, a Câmara Municipal de Guimarães (`cmg`), com um dataset sem licença.
+  demonstração há uma fonte nova, a Câmara Municipal de Guimarães (hoje `cm-guimaraes`, com a Rede Guimabus), com um dataset sem licença.
 - *Onde*: `RotasValidacao.verificarLicenca`; tabela `catalogo` em `db/schema.sql`.
 
 **1.7 Aviso preventivo quando o calendário está a expirar (RN10).**
@@ -142,6 +142,65 @@ refinamento a explicar no relatório do M3.
 
 ---
 
+**3.5 Uma fonte pode ter vários datasets, um por formato.**
+- *Antes*: cada fonte estava ligada a um só dataset (`fontes.dataset`). Qualquer ficheiro da fonte ia para esse
+  dataset, fosse qual fosse o formato: um CSV da TUB substituía o selo do GTFS da TUB, e a Câmara de Braga punha
+  as paragens (GeoJSON) e a ocupação (CSV) no mesmo dataset, com o selo a saltar entre os dois.
+- *Agora*: os datasets são registados com a fonte ({UC12.3.d}), cada um com o seu formato, na ficha do Catálogo
+  de datasets (`catalogo.fonte`, `catalogo.formato`, um dataset por formato e fonte). A receção escolhe o dataset
+  pelo formato do ficheiro; se a fonte não tiver dataset para esse formato, o envio é recusado à entrada (422) e
+  a tentativa fica registada (RFT03). Cada dataset tem o seu selo. A Câmara de Braga tem agora dois datasets
+  (na altura `cmb-paragens` em GeoJSON e `cmb-ocupacao` em CSV; ver 3.9).
+- *Porquê*: no Portal MAP (CKAN) um publicador tem vários datasets, cada um com os seus metadados e o seu selo.
+- *Onde*: `db/schema.sql`, `BaseDados.datasetDaFonte`, `RotasRececao.receber`, `BaseDados.listarFontes` e
+  `listarCatalogo`; na interface, o ecrã de envio mostra os datasets da fonte escolhida.
+
+**3.6 GeoJSON, CSV e KML passam pelas cinco verificações (UC2.1 a UC2.5).**
+- *Antes*: só o GTFS era verificado nas cinco dimensões. O GeoJSON via só se era uma coleção com geometrias, o CSV
+  só o número de colunas e o KML só se tinha elementos; as outras dimensões ficavam a 100.
+- *Agora*: cada rota do DC3 faz as cinco verificações, com as regras do standard do seu formato (RFC 7946,
+  RFC 4180, OGC KML 2.2): coordenadas dentro do território, horas e números válidos, validade dos dados (RN01,
+  RN10), registos repetidos e conformidade com o standard. A tabela das regras está no README.
+- *Porquê*: no M1 as cinco verificações (UC2.1 a UC2.5) aplicam-se a todos os envios; o DC3 só diz que cada
+  formato tem a sua rota.
+- *Onde*: `avaliacao/geojson/ValidadorGeoJson.java`, `avaliacao/csv/ValidadorCsv.java` e
+  `avaliacao/kml/ValidadorKml.java` (um pacote por rota, como o `gtfs/`), com as regras partilhadas em
+  `avaliacao/VerificacoesComuns.java`; testes em `OutrosFormatosTest`. Para haver um exemplo de
+  KML, foi registado um dataset nesse formato (hoje os pontos de carregamento de Braga, ver 3.9).
+
+**3.7 Os mesmos cinco casos de exemplo para cada formato.**
+- *Antes*: quatro ficheiros GTFS (válido, com falhas, expirado, sem paragens) e um ficheiro de cada outro formato,
+  todos soltos na pasta `exemplos/`.
+- *Agora*: `exemplos/gtfs`, `geojson`, `csv` e `kml`, cada uma com `bom-tudo-certo`, `aceitavel-so-avisos`,
+  `fraco-falhas-importantes`, `desatualizado-...` e `rejeitado-...` (um caso por selo, RN01 a RN05). O
+  `exemplos/README.md` explica cada ficheiro e que fonte escolher para o enviar à mão. A página mostra-os num
+  separador por formato e o `demo.sh` envia os cinco casos de cada formato.
+- *Porquê*: demonstrar e testar todos os formatos da mesma maneira, também carregando os ficheiros à mão.
+
+**3.8 Arrumação do projeto (sem mudar o comportamento).**
+- Os ficheiros de exemplo existiam em dois sítios: `exemplos/` (usada pelo `demo.sh`) e uma cópia em
+  `src/main/resources/exemplos/` (usada pela página). Agora há só `exemplos/`; o `pom.xml` copia-a para dentro dos
+  jars e o `Dockerfile` inclui-a na compilação.
+- O antigo `avaliacao/outros/ValidadoresSimples.java` foi dividido num validador por formato, em pacotes ao lado
+  do `gtfs/`, para que a estrutura do código mostre o DC3 (uma rota por formato).
+- O README tem um mapa da estrutura do projeto.
+- Retirados o que já não era usado: dois métodos (`BaseDados.jaValidado`, `EstadoEnvio.finalizado`) e estilos e
+  uma função antigos da página.
+
+**3.9 As fontes passam a ser as organizações reais do Minho Access Point.**
+- *Antes*: quatro fontes inventadas (TUB, AVIC, Câmara de Braga e Câmara de Guimarães), uma delas de Viana do
+  Castelo, que nem pertence ao território do Pentágono Urbano.
+- *Agora*: as seis organizações que publicam no MAP (Câmaras de Braga, Guimarães, Barcelos e Vila Nova de
+  Famalicão, CIM do Ave e CIM do Cávado), com nove dos datasets que lá têm: as redes de transporte público
+  (GTFS), os parques de estacionamento de Braga e as ciclovias de Famalicão (GeoJSON), os contadores de
+  mobilidade de Guimarães (CSV) e os pontos de carregamento elétrico de Braga (KML). Os ficheiros de exemplo
+  passaram a ter conteúdo coerente com o dataset para que são enviados; os casos e os selos são os mesmos.
+- *Porquê*: a demonstração fica mais próxima do sistema real.
+- *Onde*: `db/schema.sql` (fontes e catálogo), `exemplos/`, `demo.sh`, `carga.sh` e a página (siglas e cores
+  das fontes, exemplos).
+- *Na página*: cada fonte aparece com o seu logótipo real (`web/imagens/fonte-<id>.png`), e o "Selo atual por
+  dataset" passou a estar agrupado por fonte, com um anel com a pontuação, o selo e a indicação NAP de cada dataset.
+
 ## 4. Outros
 
 - **Docker**: os nós deixaram de partilhar o nome de imagem `mapq:m3`, que fazia o `docker compose up --build`
@@ -149,9 +208,10 @@ refinamento a explicar no relatório do M3.
 - **Scripts no Windows**: o `.gitattributes` obriga os `.sh` a terem fim de linha Unix, para correrem no Git Bash.
   O `carga.sh` usava um serviço `kafka` que não existe (é `kafka-1`).
 - **`demo.sh`**: novos passos para cada regra e cenário de falha (ver o README).
-- **Interface web**: só o necessário para os comportamentos novos (estado "a aguardar metadados", gravidade
-  Importante, dimensão regularidade, indicação NAP, tipos de aviso e o exemplo sem licença). O resto da página
-  fica para depois.
+- **Interface web**: os comportamentos novos (estado "a aguardar metadados", gravidade Importante, dimensão
+  regularidade, indicação NAP, tipos de aviso, exemplo sem licença, datasets de cada fonte) e um visual novo com
+  as cores do MAP: o percurso do envio desenhado como uma estrada com paragens (os filtros F1, F3, F4 e F5), os
+  tópicos Kafka nos troços e o desvio `falhas` para F6 e F7.
 - **Testes**: novos testes para cada regra do selo, a regularidade, o NAP, a leitura do GTFS e as falhas
   passageiras e permanentes.
 

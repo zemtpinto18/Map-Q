@@ -69,21 +69,70 @@ M2, a mensagem avisar(alerta) é assíncrona dentro do nó de alertas (fila `sed
 
 | Passo do `demo.sh`                     | Ficheiro de exemplo        | Resultado esperado                                         | No M1/M2             |
 |----------------------------------------|----------------------------|------------------------------------------------------------|----------------------|
-| GTFS válido                            | `gtfs-valido.zip`          | 202 Aceite logo; selo Bom (100), indicado para o NAP       | S1, S2, DC2, RN02, RN06 |
-| Falta o `stops.txt`                    | `gtfs-sem-paragens.zip`    | Rejeitado; alerta e aviso ao publicador                    | RN05, DC6            |
-| O mesmo problema outra vez             | `gtfs-sem-paragens.zip`    | Rejeitado; junta-se ao alerta aberto, sem novo email       | UC5.1 2a             |
-| Falhas Importantes                     | `gtfs-com-falhas.zip`      | Publicado com selo Fraco, sem NAP; publicador avisado      | RN04, RN06           |
-| Calendário expirado                    | `gtfs-expirado.zip`        | Publicado com selo Desatualizado, sem NAP, com aviso       | RN01, RN06           |
-| Dataset sem licença (fonte `cmg`)      | `gtfs-valido.zip`          | Falha Importante F06; selo Fraco                           | RN07                 |
-| Portal MAP em baixo                    | `gtfs-valido.zip`          | "a aguardar publicação"; publicado quando o portal volta   | S3, DC7, RNF05, RNF19 |
-| Só os metadados falham                 | `gtfs-valido.zip`          | "a aguardar metadados"; publicado quando voltam            | UC2.6.2 3a           |
+| GTFS válido                            | `gtfs/bom-tudo-certo.zip`  | 202 Aceite logo; selo Bom (100), indicado para o NAP       | S1, S2, DC2, RN02, RN06 |
+| Falta o `stops.txt`                    | `gtfs/rejeitado-sem-paragens.zip` | Rejeitado; alerta e aviso ao publicador                    | RN05, DC6            |
+| O mesmo problema outra vez             | `gtfs/rejeitado-sem-paragens.zip` | Rejeitado; junta-se ao alerta aberto, sem novo email       | UC5.1 2a             |
+| Falhas Importantes                     | `gtfs/fraco-falhas-importantes.zip` | Publicado com selo Fraco, sem NAP; publicador avisado | RN04, RN06       |
+| Só Avisos                              | `gtfs/aceitavel-so-avisos.zip` | Selo Aceitável, indicado para o NAP                    | RN03, RN06           |
+| Calendário expirado                    | `gtfs/desatualizado-calendario-expirado.zip` | Publicado com selo Desatualizado, sem NAP, com aviso       | RN01, RN06           |
+| Dataset sem licença (Rede Guimabus)    | `gtfs/bom-tudo-certo.zip`  | Falha Importante F06; selo Fraco                           | RN07                 |
+| Portal MAP em baixo                    | `gtfs/bom-tudo-certo.zip`  | "a aguardar publicação"; publicado quando o portal volta   | S3, DC7, RNF05, RNF19 |
+| Só os metadados falham                 | `gtfs/bom-tudo-certo.zip`  | "a aguardar metadados"; publicado quando voltam            | UC2.6.2 3a           |
 | Mensagem estragada no tópico `envios`  | —                          | Vai para `rejeitados`; o envio seguinte passa normalmente  | RNF19, DC6           |
 | Fonte não registada, formato estranho  | —                          | 401 e 415, e a tentativa fica registada                    | UC1.2 2a, UC1.3 2a, RFT03 |
-| GeoJSON e CSV                          | `paragens.geojson`, `ocupacao.csv` | Rota própria do formato                            | DC3                  |
+| CSV de uma fonte sem dataset CSV (CIM do Cávado) | `csv/bom-tudo-certo.csv` | 422 à entrada; o selo do `cim-cavado-rede-tp` não muda | RFT03                |
+| GeoJSON, CSV e KML                     | os 5 casos de `geojson/`, `csv/` e `kml/` | Rota própria de cada formato, com as cinco verificações; os mesmos selos que no GTFS | DC3, UC2.1 a UC2.5 |
+
+Os ficheiros de exemplo estão em `exemplos/`, uma subpasta por formato, com os mesmos cinco casos (Bom, Aceitável,
+Fraco, Desatualizado, Rejeitado); o `exemplos/README.md` diz que fonte escolher e que falhas tem cada ficheiro.
+
+### Fontes e datasets da demonstração
+
+As fontes são as seis organizações que publicam no Minho Access Point ([minhoaccesspoint.eu](https://minhoaccesspoint.eu/organization)),
+com alguns dos datasets que lá têm. Os nomes são reais; os contactos, as chaves e o conteúdo dos ficheiros
+de exemplo são inventados para a demonstração.
+
+| Fonte (`X-Fonte`, chave `demo-<fonte>`) | Datasets |
+|-----------------------------------------|----------|
+| Câmara Municipal de Braga (`cm-braga`)  | Rede de Transporte Público (GTFS, horários dos TUB) · Pontos de Carregamento Elétrico (KML) · Parques de Estacionamento (GeoJSON) |
+| Câmara Municipal de Guimarães (`cm-guimaraes`) | Rede de Transporte Público Guimabus (GTFS, sem licença, para a RN07) · Contadores de Mobilidade (CSV) |
+| Câmara Municipal de Barcelos (`cm-barcelos`) | Rede de Transporte Público (GTFS) |
+| Câmara Municipal de V. N. de Famalicão (`cm-famalicao`) | Ciclovias (GeoJSON) |
+| CIM do Ave (`cim-ave`)                  | Rede de Transporte Público (GTFS) |
+| CIM do Cávado (`cim-cavado`)            | Rede de Transporte Público (GTFS) |
 
 O estado e o relatório de cada envio (falhas por ficheiro e linha, pontuação das seis dimensões, indicação NAP,
 histórico de estados) ficam em `GET /api/envios/{id}`. O ficheiro original de um envio aprovado fica em
 `GET /api/envios/{id}/ficheiro` (é a ligação que o Portal MAP recebe em cada versão publicada).
+
+## Estrutura do projeto
+
+```
+Map-Q/
+├── docker-compose.yml, Dockerfile   os nós do M2 em contentores (um jar por nó)
+├── pom.xml                          compilação: Java 21, Apache Camel 4.8
+├── demo.sh, carga.sh                demonstração dos cenários e teste de carga (Git Bash)
+├── db/schema.sql                    base de dados (os objetos de dados do 4SRS) e dados iniciais
+├── haproxy/                         balanceador à frente dos nós de receção
+├── exemplos/                        ficheiros de exemplo, uma pasta por formato (ver exemplos/README.md)
+├── docs/                            ALTERACOES_M3.md (o que mudou e porquê) e logotipo/
+└── src/
+    ├── main/java/pt/uminho/mapq/
+    │   ├── comum/                   partilhado por todos os nós: mensagens, tópicos, estados, base de dados, armazenamento
+    │   ├── rececao/                 nó de receção: F1 Receber ficheiro, identificação do formato
+    │   ├── avaliacao/               nó de validação: F3 Validar e F4 Classificar
+    │   │   ├── gtfs/                rota GTFS: uma classe por verificação (UC2.1 a UC2.5)
+    │   │   ├── geojson/, csv/, kml/ rotas dos outros formatos (DC3): um validador por formato
+    │   ├── publicacao/              nó de publicação: F5 Publicar, ligação ao Portal MAP
+    │   ├── alertas/                 nó de alertas: F6 Gerar alerta e F7 Notificar
+    │   ├── web/                     servidor da interface e da API de consulta
+    │   ├── ckan/                    simulador do Portal MAP (CKAN), só para a demonstração
+    │   └── Aplicacao.java           todos os nós num só processo (para correr sem Docker)
+    ├── main/resources/web/          a página (index.html) e as imagens
+    └── test/java/                   testes do núcleo (mvn test)
+```
+
+Em cada nó, `No*.java` arranca o nó e `Rotas*.java` tem as rotas do Camel (os filters e os pipes).
 
 ## Da arquitetura do M2 ao código
 
@@ -97,6 +146,7 @@ histórico de estados) ficam em `GET /api/envios/{id}`. O ficheiro original de u
 | {UC1.4.c} Gestor do estado do envio             | `rececao/GestorEstadoEnvio.java`, `comum/EstadoEnvio.java`     |
 | F3 Validar: router por formato (DC3)            | `avaliacao/RotasValidacao.java`                                |
 | UC2.1 a UC2.5 (filters da rota GTFS)            | `avaliacao/gtfs/Verificacao*.java`                             |
+| UC2.1 a UC2.5 nas rotas GeoJSON, CSV e KML      | `avaliacao/geojson`, `csv` e `kml` (um validador por formato); regras partilhadas em `avaliacao/VerificacoesComuns.java` |
 | F4 Classificar: selo (RN01 a RN05), pontuação (RN11), NAP (RN06) | `avaliacao/RotasClassificacao.java`, `ClassificadorQualidade.java` |
 | F5 Publicar + Ligação ao Portal MAP (UC2.6.2, DC7) | `publicacao/RotasPublicacao.java` (versão e metadados em dois passos) |
 | F6 Gerar alerta, F7 Notificar (UC5.1, UC5.2, DC6) | `alertas/RotasAlertas.java` (F6 → F7 dentro do nó, sem tópico) |
@@ -117,6 +167,23 @@ Gravidades como no M1 (Tabela 26): **Bloqueante** (B), **Importante** (I) e **Av
 | Consistência | K01 linha inexistente · K02 serviço sem calendário · K03 viagem inexistente · K04 paragem inexistente · K07 partida antes da chegada (I) · K05 viagem sem horários · K06 identificador repetido · K08 horário repetido (A) |
 | Conformidade | F01 fuso horário inválido · F02 URL inválido · F04 falta agency_id com vários operadores · F05 linha sem nome · F06 dataset sem licença, RN07 (I) · F03 sem feed_info.txt (A) |
 | Processamento | P01 não foi possível validar o ficheiro · P02 ficheiro demasiado grande para validar (B) |
+
+## Regras de validação dos outros formatos
+
+As mesmas cinco dimensões (UC2.1 a UC2.5), com as regras do standard de cada formato. A atualidade usa a data de
+fim de validade, quando o ficheiro a tem (`valido_ate` no GeoJSON e no CSV; `TimeSpan/end` ou um dado
+`valido_ate` no KML), com as mesmas regras do GTFS: A01 expirado (I; RN01, Desatualizado) e A02 a expirar (A; RN10).
+Sem essa data não há falha, porque estes formatos não a exigem.
+
+| Dimensão     | GeoJSON (RFC 7946)                                   | CSV (RFC 4180)                                       | KML (OGC KML 2.2)                                   |
+|--------------|------------------------------------------------------|------------------------------------------------------|-----------------------------------------------------|
+| Completude   | G01 não é JSON (B) · G03 sem elementos (B) · G04 elemento sem geometria (I) · G05 sem identificador nem nome (A) | S01 sem dados (B) · S03 valor em falta (I) | M01 não é XML (B) · M02 sem Placemark (B) · M03 sem geometria (I) · M04 sem nome (A) |
+| Valores      | G06 coordenadas inválidas (I) · G07 fora do território (I) | S04 hora inválida (I) · S05 coordenadas inválidas (I) · S06 texto numa coluna numérica (I) · S10 fora do território (I) | M05 coordenadas inválidas (I) · M06 fora do território (I) |
+| Atualidade   | A01, A02                                             | A01, A02                                             | A01, A02                                            |
+| Consistência | G08 identificador repetido (A) · G09 elemento repetido (A) | S02 número de colunas diferente do cabeçalho (I) · S07 linha repetida (A) | M07 identificador repetido (A) · M10 elemento repetido (A) |
+| Conformidade | G02 não é FeatureCollection (B) · G10 geometria desconhecida (I) · G11 elemento que não é Feature (I) · G12 membro `crs` (A) | S08 coluna sem nome ou repetida (I) · S09 não está em UTF-8 (I) | M08 a raiz não é `<kml>` (B) · M09 sem o espaço de nomes do KML 2.2 (I) |
+
+A licença (F06, RN07) e a classificação (F4) são iguais para todos os formatos.
 
 **Selo** (M1, secção 7.5, por esta ordem): RN05 com uma falha Bloqueante o envio é rejeitado; RN01 calendário
 expirado dá Desatualizado; RN04 com uma falha Importante dá Fraco; RN03 só com Avisos dá Aceitável; RN02 sem
@@ -140,6 +207,12 @@ estão na tabela `regras_qualidade` e são propostas a confirmar com o cliente.
   ficam de fora; os tópicos que usam já são criados. Por isso o escalamento de alertas (UC5.3) e o alerta de
   dataset sem envios há 30 dias (RN08) não estão implementados; a RN08 entra só na regularidade da pontuação.
 - O tipo de dataset (UC1.3, passo 3) não muda as regras: há um só conjunto de regras ativo para todos.
+- Cada fonte tem os seus datasets, um por formato, registados com a fonte (tabela `catalogo`); um ficheiro
+  num formato para o qual a fonte não tem dataset é recusado à entrada (422). No portal real, um dataset pode ter
+  o mesmo conteúdo em vários formatos (por exemplo, os carregadores de Braga em GeoJSON, KML e CSV); aqui cada
+  dataset tem um só formato, e só estão registados alguns dos datasets de cada organização.
+- As rotas de GeoJSON, CSV e KML (DC3) fazem as cinco verificações, mas com menos regras do que o GTFS: estes
+  formatos não têm um standard de transportes com ficheiros e referências obrigatórios.
 - Os tópicos do M2 com acentos (por exemplo `atualizações-de-selo`) não são nomes válidos no Kafka:
   usam-se nomes sem acentos.
 

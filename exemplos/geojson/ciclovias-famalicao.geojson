@@ -1,0 +1,79 @@
+{
+ "type": "FeatureCollection",
+ "name": "Ciclovias de Vila Nova de Famalicão",
+ "valido_ate": "2027-12-31",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "CV-01",
+   "properties": {
+    "nome": "Ciclovia da Avenida de França"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -8.525,
+      41.404
+     ],
+     [
+      -8.5212,
+      41.4072
+     ],
+     [
+      -8.5178,
+      41.4101
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "CV-02",
+   "properties": {
+    "nome": "Ciclovia do Parque da Devesa"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -8.5196,
+      41.4117
+     ],
+     [
+      -8.5163,
+      41.4135
+     ],
+     [
+      -8.5131,
+      41.4129
+     ]
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "CV-03",
+   "properties": {
+    "nome": "Ciclovia Famalicão – Calendário"
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [
+      -8.517,
+      41.4012
+     ],
+     [
+      -8.5105,
+      41.3968
+     ],
+     [
+      -8.5041,
+      41.3921
+     ]
+    ]
+   }
+  }
+ ]
+}

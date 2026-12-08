@@ -1,0 +1,196 @@
+
+[1;32m== S1/S2 — GTFS válido: 202 Aceite logo; selo Bom e indicação NAP (RN02, RN06)[0m
+{"id":"5fdd0516-2c41-4cb9-939a-a183abb13e3a","estado":"em validação","formato":"GTFS","dataset":"braga-rede-tp","consultar":"/api/envios/5fdd0516-2c41-4cb9-939a-a183abb13e3a"}
+(resposta em 0.248488 s, HTTP 202)
+  estado: publicado
+  "pontuacao":100 "selo":"BOM" "indicacaoNap":true 
+
+[1;32m== RN05 — GTFS sem stops.txt: falha Bloqueante, rejeitado e publicador avisado[0m
+{"id":"ac14d634-f4c6-47d6-a18f-ddcdaa458f27","estado":"em validação","formato":"GTFS","dataset":"braga-rede-tp","consultar":"/api/envios/ac14d634-f4c6-47d6-a18f-ddcdaa458f27"}
+(resposta em 0.086497 s, HTTP 202)
+  estado: rejeitado
+  "pontuacao":0 "indicacaoNap":false 
+
+[1;32m== UC5.1 2a — o mesmo problema outra vez: junta-se ao alerta aberto, sem novo email[0m
+  estado: rejeitado
+  "pontuacao":0 "indicacaoNap":false 
+
+[1;32m== RN04 — GTFS com falhas Importantes: publicado com selo Fraco, sem NAP, publicador avisado (RN06)[0m
+{"id":"048ea079-0b8d-4a03-b285-927b0b238cea","estado":"em validação","formato":"GTFS","dataset":"braga-rede-tp","consultar":"/api/envios/048ea079-0b8d-4a03-b285-927b0b238cea"}
+(resposta em 0.123498 s, HTTP 202)
+  estado: publicado
+  "pontuacao":78 "selo":"FRACO" "indicacaoNap":false 
+
+[1;32m== RN03 — GTFS só com Avisos (horário repetido, sem feed_info.txt): selo Aceitável, indicado para o NAP[0m
+{"id":"ba984251-4c2c-4809-b37c-323448ebdede","estado":"em validação","formato":"GTFS","dataset":"braga-rede-tp","consultar":"/api/envios/ba984251-4c2c-4809-b37c-323448ebdede"}
+(resposta em 0.129647 s, HTTP 202)
+  estado: publicado
+  "pontuacao":98 "selo":"ACEITAVEL" "indicacaoNap":true 
+
+[1;32m== RN01 — calendário expirado: publicado com selo Desatualizado e aviso (RN06)[0m
+{"id":"26e8cd30-a719-43b1-a01c-bce04a2eaaca","estado":"em validação","formato":"GTFS","dataset":"cim-ave-rede-tp","consultar":"/api/envios/26e8cd30-a719-43b1-a01c-bce04a2eaaca"}
+(resposta em 0.246271 s, HTTP 202)
+  estado: publicado
+  "pontuacao":83 "selo":"DESATUALIZADO" "indicacaoNap":false 
+
+[1;32m== RN07 — dataset sem licença nos metadados (Rede Guimabus): falha Importante de conformidade, selo Fraco[0m
+{"id":"8d1205e7-585f-4216-a2b3-4289a0c27dc9","estado":"em validação","formato":"GTFS","dataset":"guimaraes-guimabus","consultar":"/api/envios/8d1205e7-585f-4216-a2b3-4289a0c27dc9"}
+(resposta em 0.096039 s, HTTP 202)
+  estado: publicado
+  "pontuacao":96 "selo":"FRACO" "indicacaoNap":false 
+
+[1;32m== S3 — o Portal MAP cai: o envio fica "a aguardar publicação"; a validação continua (RNF19)[0m
+{"disponivel":false,"metadadosDisponiveis":true}
+envio 6: a aguardar publicação   (validado e classificado; aguarda o portal)
+envio 7: pronto a publicar   (validado e classificado; espera a sua vez no tópico prontos-a-publicar)
+
+[1;32m== S3 — o Portal MAP volta: as publicações pendentes seguem sozinhas (DC7, RNF05)[0m
+{"disponivel":true,"metadadosDisponiveis":true}
+[2m(a próxima tentativa pode demorar até 30 s, por causa da espera crescente da DC7)[0m
+  a aguardar publicação
+  publicado
+  publicado
+
+[1;32m== UC2.6.2 3a — o portal publica a versão mas falha nos metadados: "a aguardar metadados"[0m
+{"disponivel":true,"metadadosDisponiveis":false}
+envio 8: a aguardar metadados
+{"disponivel":true,"metadadosDisponiveis":true}
+  publicado
+
+[1;32m== RNF19, DC6 — uma mensagem estragada no tópico envios vai para os rejeitados e não para o pipeline[0m
+[2mO envio seguinte, na mesma partição (dataset braga-rede-tp), é validado e publicado normalmente:[0m
+  em validação
+  publicado
+No tópico rejeitados, com o motivo (guardado 30 dias):
+{"tipo":"mensagemRejeitada","versao":1,"topicoOrigem":"envios","filter":"F3 Validar","motivo":"JsonParseException: Unrecognized token 'isto': was expecting (JSON String, Number, Array, Object or token 'null', 'true' or 'false')\n at [Source: REDACTED (`StreamReadFeature.INCLUDE_SOURCE_IN_LOCATION` disabled); line: 1, column: 5]","conteudo":"isto nao e json","rejeitadaEm":"2026-12-08T01:01:26.831448654Z"}
+
+[1;32m== RFT03 — tentativas recusadas ficam registadas (fonte desconhecida, formato não suportado, formato sem dataset)[0m
+{"erro":"Fonte não registada ou credenciais inválidas"}
+(resposta em 0.102890 s, HTTP 401)
+{"erro":"Formato não suportado. Aceites: GTFS (zip), GeoJSON, CSV e KML (RNF12)"}
+(resposta em 0.076356 s, HTTP 415)
+[2mA CIM do Cávado só tem um dataset GTFS: um CSV dela é recusado à entrada (422), sem estragar o selo do cim-cavado-rede-tp[0m
+{"erro":"A fonte cim-cavado não tem nenhum dataset registado para o formato CSV. Formatos desta fonte: GTFS (cim-cavado-rede-tp)"}
+(resposta em 0.118528 s, HTTP 422)
+   fonte    |   nome_ficheiro    | codigo_http |                                                         motivo                                                          
+------------+--------------------+-------------+-------------------------------------------------------------------------------------------------------------------------
+ intrusa    | bom-tudo-certo.zip |         401 | Fonte não registada ou credenciais inválidas
+ cm-braga   | mapq-texto.bin     |         415 | Formato não suportado. Aceites: GTFS (zip), GeoJSON, CSV e KML (RNF12)
+ cim-cavado | bom-tudo-certo.csv |         422 | A fonte cim-cavado não tem nenhum dataset registado para o formato CSV. Formatos desta fonte: GTFS (cim-cavado-rede-tp)
+(3 rows)
+
+
+[1;32m== Outros formatos: rota própria de cada formato (DC3), com as mesmas cinco verificações e os mesmos cinco casos[0m
+[2mGeoJSON: Parques de Estacionamento de Braga; CSV: Contadores de Mobilidade de Guimarães; KML: Pontos de Carregamento de Braga[0m
+{"id":"76fe0966-0e76-467e-8855-24e82dd5566b","estado":"em validação","formato":"GEOJSON","dataset":"braga-estacionamento","consultar":"/api/envios/76fe0966-0e76-467e-8855-24e82dd5566b"}
+{"id":"a89b52b1-96ad-417b-9053-c417fa647a62","estado":"em validação","formato":"GEOJSON","dataset":"braga-estacionamento","consultar":"/api/envios/a89b52b1-96ad-417b-9053-c417fa647a62"}
+{"id":"3b47ddd9-ae1a-4c28-9101-cb45f00f27f6","estado":"em validação","formato":"GEOJSON","dataset":"braga-estacionamento","consultar":"/api/envios/3b47ddd9-ae1a-4c28-9101-cb45f00f27f6"}
+{"id":"0a403c0f-eda2-449e-b854-33143de9ae9d","estado":"em validação","formato":"GEOJSON","dataset":"braga-estacionamento","consultar":"/api/envios/0a403c0f-eda2-449e-b854-33143de9ae9d"}
+{"id":"e05c0ad8-6d8c-4f46-92ab-9e667aad538a","estado":"em validação","formato":"GEOJSON","dataset":"braga-estacionamento","consultar":"/api/envios/e05c0ad8-6d8c-4f46-92ab-9e667aad538a"}
+{"id":"fe399179-4404-401a-a410-e8d2ba21c83c","estado":"em validação","formato":"CSV","dataset":"guimaraes-contadores","consultar":"/api/envios/fe399179-4404-401a-a410-e8d2ba21c83c"}
+{"id":"840890df-c02c-45d4-a47d-62c0ce0a3c0b","estado":"em validação","formato":"CSV","dataset":"guimaraes-contadores","consultar":"/api/envios/840890df-c02c-45d4-a47d-62c0ce0a3c0b"}
+{"id":"8d710c16-ff44-4e92-ad78-81e752b59556","estado":"em validação","formato":"CSV","dataset":"guimaraes-contadores","consultar":"/api/envios/8d710c16-ff44-4e92-ad78-81e752b59556"}
+{"id":"42bc5951-3d4c-4115-b7b6-5143c8b4e996","estado":"em validação","formato":"CSV","dataset":"guimaraes-contadores","consultar":"/api/envios/42bc5951-3d4c-4115-b7b6-5143c8b4e996"}
+{"id":"6657c7dd-451a-412f-b9f4-54780a02660e","estado":"em validação","formato":"CSV","dataset":"guimaraes-contadores","consultar":"/api/envios/6657c7dd-451a-412f-b9f4-54780a02660e"}
+{"id":"db754520-ff30-4596-b198-65c87c549fb2","estado":"em validação","formato":"KML","dataset":"braga-carregamento","consultar":"/api/envios/db754520-ff30-4596-b198-65c87c549fb2"}
+{"id":"cd671107-4e7a-4db8-b7cb-6cf0e0695f84","estado":"em validação","formato":"KML","dataset":"braga-carregamento","consultar":"/api/envios/cd671107-4e7a-4db8-b7cb-6cf0e0695f84"}
+{"id":"111b2ff3-2685-45ed-91b9-4d383ebfe399","estado":"em validação","formato":"KML","dataset":"braga-carregamento","consultar":"/api/envios/111b2ff3-2685-45ed-91b9-4d383ebfe399"}
+{"id":"c18636ba-adfd-4a07-bce5-d27db4acb196","estado":"em validação","formato":"KML","dataset":"braga-carregamento","consultar":"/api/envios/c18636ba-adfd-4a07-bce5-d27db4acb196"}
+{"id":"b010fc7a-d151-4118-8b85-c88ddc2460b3","estado":"em validação","formato":"KML","dataset":"braga-carregamento","consultar":"/api/envios/b010fc7a-d151-4118-8b85-c88ddc2460b3"}
+[2mCiclovias de Famalicão (GeoJSON com linhas) e a rede da CIM do Cávado, para todos os datasets terem selo[0m
+{"id":"827dfe5a-07e3-4f68-a287-413ad8ed3a7b","estado":"em validação","formato":"GEOJSON","dataset":"famalicao-ciclovias","consultar":"/api/envios/827dfe5a-07e3-4f68-a287-413ad8ed3a7b"}
+{"id":"f3e198b7-669b-4196-8dce-4ec42b096ee5","estado":"em validação","formato":"GTFS","dataset":"cim-cavado-rede-tp","consultar":"/api/envios/f3e198b7-669b-4196-8dce-4ec42b096ee5"}
+              nome_ficheiro              |       dataset        |     selo      | pontuacao 
+-----------------------------------------+----------------------+---------------+-----------
+ rejeitado-sem-elementos.geojson         | braga-estacionamento | REJEITADO     |         0
+ desatualizado-validade-expirada.geojson | braga-estacionamento | DESATUALIZADO |        83
+ fraco-falhas-importantes.geojson        | braga-estacionamento | FRACO         |        92
+ aceitavel-so-avisos.geojson             | braga-estacionamento | ACEITAVEL     |        98
+ bom-tudo-certo.geojson                  | braga-estacionamento | BOM           |       100
+ rejeitado-sem-dados.csv                 | guimaraes-contadores | REJEITADO     |         0
+ desatualizado-validade-expirada.csv     | guimaraes-contadores | DESATUALIZADO |        83
+ fraco-falhas-importantes.csv            | guimaraes-contadores | FRACO         |        88
+ aceitavel-so-avisos.csv                 | guimaraes-contadores | ACEITAVEL     |        99
+ bom-tudo-certo.csv                      | guimaraes-contadores | BOM           |       100
+ rejeitado-sem-elementos.kml             | braga-carregamento   | REJEITADO     |         0
+ desatualizado-validade-expirada.kml     | braga-carregamento   | DESATUALIZADO |        83
+ fraco-falhas-importantes.kml            | braga-carregamento   | FRACO         |        92
+ aceitavel-so-avisos.kml                 | braga-carregamento   | ACEITAVEL     |        99
+ bom-tudo-certo.kml                      | braga-carregamento   | BOM           |       100
+ ciclovias-famalicao.geojson             | famalicao-ciclovias  | BOM           |       100
+(16 rows)
+
+       dataset        |    fonte     | formato |     selo      | pontuacao 
+----------------------+--------------+---------+---------------+-----------
+ cim-ave-rede-tp      | cim-ave      | GTFS    | DESATUALIZADO |        83
+ cim-cavado-rede-tp   | cim-cavado   | GTFS    | BOM           |       100
+ barcelos-rede-tp     | cm-barcelos  | GTFS    | BOM           |       100
+ braga-carregamento   | cm-braga     | KML     | BOM           |       100
+ braga-estacionamento | cm-braga     | GEOJSON | BOM           |       100
+ braga-rede-tp        | cm-braga     | GTFS    | BOM           |       100
+ famalicao-ciclovias  | cm-famalicao | GEOJSON | BOM           |       100
+ guimaraes-contadores | cm-guimaraes | CSV     | BOM           |       100
+ guimaraes-guimabus   | cm-guimaraes | GTFS    | FRACO         |        96
+(9 rows)
+
+
+[1;32m== O que chegou ao Portal MAP (simulado): versões e metadados (selo, pontuação, NAP)[0m
+"dataset":"guimaraes-guimabus","pedido":{"extras":[{"value":"Fraco","key":"mapq_selo"},{"value":"96","key":"mapq_pontuacao"},{"value":"false","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/8d1205e7-585f-4216-a2b3-4289a0c27dc9","key":"mapq_relatorio"}]
+"dataset":"braga-estacionamento","pedido":{"extras":[{"value":"Desatualizado","key":"mapq_selo"},{"value":"83","key":"mapq_pontuacao"},{"value":"false","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/a89b52b1-96ad-417b-9053-c417fa647a62","key":"mapq_relatorio"}]
+"dataset":"braga-estacionamento","pedido":{"extras":[{"value":"Fraco","key":"mapq_selo"},{"value":"92","key":"mapq_pontuacao"},{"value":"false","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/3b47ddd9-ae1a-4c28-9101-cb45f00f27f6","key":"mapq_relatorio"}]
+"dataset":"braga-estacionamento","pedido":{"extras":[{"value":"Aceitável","key":"mapq_selo"},{"value":"98","key":"mapq_pontuacao"},{"value":"true","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/0a403c0f-eda2-449e-b854-33143de9ae9d","key":"mapq_relatorio"}]
+"dataset":"braga-estacionamento","pedido":{"extras":[{"value":"Bom","key":"mapq_selo"},{"value":"100","key":"mapq_pontuacao"},{"value":"true","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/e05c0ad8-6d8c-4f46-92ab-9e667aad538a","key":"mapq_relatorio"}]
+"dataset":"braga-carregamento","pedido":{"extras":[{"value":"Desatualizado","key":"mapq_selo"},{"value":"83","key":"mapq_pontuacao"},{"value":"false","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/cd671107-4e7a-4db8-b7cb-6cf0e0695f84","key":"mapq_relatorio"}]
+"dataset":"braga-carregamento","pedido":{"extras":[{"value":"Fraco","key":"mapq_selo"},{"value":"92","key":"mapq_pontuacao"},{"value":"false","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/111b2ff3-2685-45ed-91b9-4d383ebfe399","key":"mapq_relatorio"}]
+"dataset":"braga-carregamento","pedido":{"extras":[{"value":"Aceitável","key":"mapq_selo"},{"value":"99","key":"mapq_pontuacao"},{"value":"true","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/c18636ba-adfd-4a07-bce5-d27db4acb196","key":"mapq_relatorio"}]
+"dataset":"braga-carregamento","pedido":{"extras":[{"value":"Bom","key":"mapq_selo"},{"value":"100","key":"mapq_pontuacao"},{"value":"true","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/b010fc7a-d151-4118-8b85-c88ddc2460b3","key":"mapq_relatorio"}]
+"dataset":"cim-cavado-rede-tp","pedido":{"extras":[{"value":"Bom","key":"mapq_selo"},{"value":"100","key":"mapq_pontuacao"},{"value":"true","key":"mapq_indicacao_nap"},{"value":"http://localhost:8081/api/envios/f3e198b7-669b-4196-8dce-4ec42b096ee5","key":"mapq_relatorio"}]
+
+[1;32m== Alertas (UC5.1) e avisos enviados aos publicadores (UC5.2)[0m
+ id |       dataset        |        tipo        | gravidade  | ocorrencias |                            motivo                            
+----+----------------------+--------------------+------------+-------------+--------------------------------------------------------------
+  1 | braga-rede-tp        | ENVIO_REJEITADO    | Bloqueante |           2 | Falta o ficheiro obrigatório stops.txt
+  2 | braga-rede-tp        | SELO_FRACO         | Importante |           1 | Publicado com selo Fraco (pontuação 78) e sem indicação para
+  3 | cim-ave-rede-tp      | SELO_DESATUALIZADO | Importante |           1 | Publicado com selo Desatualizado (pontuação 83) e sem indica
+  4 | guimaraes-guimabus   | SELO_FRACO         | Importante |           1 | Publicado com selo Fraco (pontuação 96) e sem indicação para
+  5 | braga-estacionamento | ENVIO_REJEITADO    | Bloqueante |           1 | O GeoJSON não tem elementos (features)
+  6 | braga-estacionamento | SELO_DESATUALIZADO | Importante |           1 | Publicado com selo Desatualizado (pontuação 83) e sem indica
+  7 | braga-estacionamento | SELO_FRACO         | Importante |           1 | Publicado com selo Fraco (pontuação 92) e sem indicação para
+  8 | guimaraes-contadores | ENVIO_REJEITADO    | Bloqueante |           1 | O CSV não tem dados além do cabeçalho
+  9 | guimaraes-contadores | SELO_DESATUALIZADO | Importante |           1 | Publicado com selo Desatualizado (pontuação 83) e sem indica
+ 10 | guimaraes-contadores | SELO_FRACO         | Importante |           1 | Publicado com selo Fraco (pontuação 88) e sem indicação para
+ 11 | braga-carregamento   | ENVIO_REJEITADO    | Bloqueante |           1 | O KML não tem elementos (Placemark)
+ 12 | braga-carregamento   | SELO_DESATUALIZADO | Importante |           1 | Publicado com selo Desatualizado (pontuação 83) e sem indica
+ 13 | braga-carregamento   | SELO_FRACO         | Importante |           1 | Publicado com selo Fraco (pontuação 92) e sem indicação para
+(13 rows)
+
+        tipo        |      canal      |         destinatario          |                                 texto                                  
+--------------------+-----------------+-------------------------------+------------------------------------------------------------------------
+ ENVIO_REJEITADO    | email           | dados@cm-braga.exemplo.pt     | O envio ac14d634-f4c6-47d6-a18f-ddcdaa458f27 do dataset braga-rede-tp 
+ ENVIO_REJEITADO    | caixa-de-avisos | cm-braga                      | O envio ac14d634-f4c6-47d6-a18f-ddcdaa458f27 do dataset braga-rede-tp 
+ SELO_FRACO         | email           | dados@cm-braga.exemplo.pt     | O envio 048ea079-0b8d-4a03-b285-927b0b238cea do dataset braga-rede-tp 
+ SELO_FRACO         | caixa-de-avisos | cm-braga                      | O envio 048ea079-0b8d-4a03-b285-927b0b238cea do dataset braga-rede-tp 
+ SELO_DESATUALIZADO | email           | dados@cim-ave.exemplo.pt      | O envio 26e8cd30-a719-43b1-a01c-bce04a2eaaca do dataset cim-ave-rede-t
+ SELO_DESATUALIZADO | caixa-de-avisos | cim-ave                       | O envio 26e8cd30-a719-43b1-a01c-bce04a2eaaca do dataset cim-ave-rede-t
+ SELO_FRACO         | email           | dados@cm-guimaraes.exemplo.pt | O envio 8d1205e7-585f-4216-a2b3-4289a0c27dc9 do dataset guimaraes-guim
+ SELO_FRACO         | caixa-de-avisos | cm-guimaraes                  | O envio 8d1205e7-585f-4216-a2b3-4289a0c27dc9 do dataset guimaraes-guim
+ ENVIO_REJEITADO    | email           | dados@cm-braga.exemplo.pt     | O envio 76fe0966-0e76-467e-8855-24e82dd5566b do dataset braga-estacion
+ ENVIO_REJEITADO    | caixa-de-avisos | cm-braga                      | O envio 76fe0966-0e76-467e-8855-24e82dd5566b do dataset braga-estacion
+ SELO_DESATUALIZADO | email           | dados@cm-braga.exemplo.pt     | O envio a89b52b1-96ad-417b-9053-c417fa647a62 do dataset braga-estacion
+ SELO_DESATUALIZADO | caixa-de-avisos | cm-braga                      | O envio a89b52b1-96ad-417b-9053-c417fa647a62 do dataset braga-estacion
+ SELO_FRACO         | email           | dados@cm-braga.exemplo.pt     | O envio 3b47ddd9-ae1a-4c28-9101-cb45f00f27f6 do dataset braga-estacion
+ SELO_FRACO         | caixa-de-avisos | cm-braga                      | O envio 3b47ddd9-ae1a-4c28-9101-cb45f00f27f6 do dataset braga-estacion
+ ENVIO_REJEITADO    | email           | dados@cm-guimaraes.exemplo.pt | O envio fe399179-4404-401a-a410-e8d2ba21c83c do dataset guimaraes-cont
+ ENVIO_REJEITADO    | caixa-de-avisos | cm-guimaraes                  | O envio fe399179-4404-401a-a410-e8d2ba21c83c do dataset guimaraes-cont
+ SELO_DESATUALIZADO | email           | dados@cm-guimaraes.exemplo.pt | O envio 840890df-c02c-45d4-a47d-62c0ce0a3c0b do dataset guimaraes-cont
+ SELO_DESATUALIZADO | caixa-de-avisos | cm-guimaraes                  | O envio 840890df-c02c-45d4-a47d-62c0ce0a3c0b do dataset guimaraes-cont
+ SELO_FRACO         | email           | dados@cm-guimaraes.exemplo.pt | O envio 8d710c16-ff44-4e92-ad78-81e752b59556 do dataset guimaraes-cont
+ SELO_FRACO         | caixa-de-avisos | cm-guimaraes                  | O envio 8d710c16-ff44-4e92-ad78-81e752b59556 do dataset guimaraes-cont
+ ENVIO_REJEITADO    | email           | dados@cm-braga.exemplo.pt     | O envio db754520-ff30-4596-b198-65c87c549fb2 do dataset braga-carregam
+ ENVIO_REJEITADO    | caixa-de-avisos | cm-braga                      | O envio db754520-ff30-4596-b198-65c87c549fb2 do dataset braga-carregam
+ SELO_DESATUALIZADO | email           | dados@cm-braga.exemplo.pt     | O envio cd671107-4e7a-4db8-b7cb-6cf0e0695f84 do dataset braga-carregam
+ SELO_DESATUALIZADO | caixa-de-avisos | cm-braga                      | O envio cd671107-4e7a-4db8-b7cb-6cf0e0695f84 do dataset braga-carregam
+ SELO_FRACO         | email           | dados@cm-braga.exemplo.pt     | O envio 111b2ff3-2685-45ed-91b9-4d383ebfe399 do dataset braga-carregam
+ SELO_FRACO         | caixa-de-avisos | cm-braga                      | O envio 111b2ff3-2685-45ed-91b9-4d383ebfe399 do dataset braga-carregam
+(26 rows)
+

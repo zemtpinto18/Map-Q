@@ -2,6 +2,7 @@ package pt.uminho.mapq.avaliacao;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -14,6 +15,8 @@ import org.slf4j.LoggerFactory;
 
 import pt.uminho.mapq.avaliacao.Falha.Dimensao;
 import pt.uminho.mapq.avaliacao.Falha.Gravidade;
+import pt.uminho.mapq.avaliacao.csv.ValidadorCsv;
+import pt.uminho.mapq.avaliacao.geojson.ValidadorGeoJson;
 import pt.uminho.mapq.avaliacao.gtfs.FeedGtfs;
 import pt.uminho.mapq.avaliacao.gtfs.VerificacaoAtualidade;
 import pt.uminho.mapq.avaliacao.gtfs.VerificacaoCompletude;
@@ -21,7 +24,7 @@ import pt.uminho.mapq.avaliacao.gtfs.VerificacaoConformidade;
 import pt.uminho.mapq.avaliacao.gtfs.VerificacaoConsistencia;
 import pt.uminho.mapq.avaliacao.gtfs.VerificacaoGtfs;
 import pt.uminho.mapq.avaliacao.gtfs.VerificacaoValores;
-import pt.uminho.mapq.avaliacao.outros.ValidadoresSimples;
+import pt.uminho.mapq.avaliacao.kml.ValidadorKml;
 import pt.uminho.mapq.comum.ArmazenamentoObjetos;
 import pt.uminho.mapq.comum.BaseDados;
 import pt.uminho.mapq.comum.ErrosPassageiros;
@@ -106,12 +109,16 @@ public class RotasValidacao extends RouteBuilder {
                 .end()
                 .removeProperty(FEED);
 
+        // as outras rotas fazem as mesmas cinco verificações (UC2.1 a UC2.5), com as regras do standard de cada formato
         from("direct:rota-geojson").routeId("rota-geojson")
-                .process(e -> acrescentar(e, ValidadoresSimples.geoJson(e.getProperty(DADOS, byte[].class))));
+                .process(e -> acrescentar(e, ValidadorGeoJson.validar(e.getProperty(DADOS, byte[].class),
+                        e.getProperty("regras", RegrasQualidade.class), LocalDate.now(relogio))));
         from("direct:rota-csv").routeId("rota-csv")
-                .process(e -> acrescentar(e, ValidadoresSimples.csv(e.getProperty(DADOS, byte[].class))));
+                .process(e -> acrescentar(e, ValidadorCsv.validar(e.getProperty(DADOS, byte[].class),
+                        e.getProperty("regras", RegrasQualidade.class), LocalDate.now(relogio))));
         from("direct:rota-kml").routeId("rota-kml")
-                .process(e -> acrescentar(e, ValidadoresSimples.kml(e.getProperty(DADOS, byte[].class))));
+                .process(e -> acrescentar(e, ValidadorKml.validar(e.getProperty(DADOS, byte[].class),
+                        e.getProperty("regras", RegrasQualidade.class), LocalDate.now(relogio))));
     }
 
     private void preparar(Exchange e) throws Exception {

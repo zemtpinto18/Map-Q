@@ -45,11 +45,14 @@ public class RotasWeb extends RouteBuilder {
         from("platform-http:/api/avisos?httpMethodRestrict=GET").routeId("listar-avisos")
                 .process(e -> Json.responder(e, 200, bd.listarAvisos(8)));
         // ficheiros de exemplo, para a demonstração com um clique
-        from("platform-http:/exemplos/{nome}?httpMethodRestrict=GET").routeId("ficheiros-exemplo")
+        // (pasta exemplos/, uma subpasta por formato: gtfs, geojson, csv e kml)
+        from("platform-http:/exemplos/{formato}/{nome}?httpMethodRestrict=GET").routeId("ficheiros-exemplo")
                 .process(e -> {
+                    String formato = e.getIn().getHeader("formato", String.class);
                     String nome = e.getIn().getHeader("nome", String.class);
-                    byte[] dados = nome != null && nome.matches("[a-z0-9-]+\\.(zip|geojson|csv)")
-                            ? recursoBytes("/exemplos/" + nome) : null;
+                    byte[] dados = formato != null && formato.matches("gtfs|geojson|csv|kml")
+                            && nome != null && nome.matches("[a-z0-9-]+\\.(zip|geojson|csv|kml)")
+                            ? recursoBytes("/exemplos/" + formato + "/" + nome) : null;
                     if (dados == null) {
                         Json.responder(e, 404, Json.erro("Exemplo não encontrado"));
                         return;

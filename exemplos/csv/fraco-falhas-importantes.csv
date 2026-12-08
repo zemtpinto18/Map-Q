@@ -1,0 +1,6 @@
+contador;tipo;data;hora;contagem;latitude;longitude;valido_ate
+CT-TOURAL;peões;2026-11-30;08:00;214;41.4427;-8.2965;2027-12-31
+CT-TOURAL;peões;2026-11-30;09:00;356;41.4427;-8.2965;2027-12-31
+CT-CIDADE-DESP;bicicletas;2026-11-30;25:70;37;41.4461;-8.3058;2027-12-31
+CT-CIDADE-DESP;bicicletas;2026-11-30;09:00;;41.4461;-8.3058;2027-12-31
+CT-AZUREM;bicicletas;2026-11-30;08:00

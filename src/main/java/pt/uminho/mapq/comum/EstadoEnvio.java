@@ -39,8 +39,4 @@ public enum EstadoEnvio {
     public boolean podeMudarPara(EstadoEnvio novo) {
         return seguintes().contains(novo);
     }
-
-    public boolean finalizado() {
-        return seguintes().isEmpty();
-    }
 }

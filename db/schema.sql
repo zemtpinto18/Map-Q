@@ -5,7 +5,6 @@
 CREATE TABLE fontes (
     id            TEXT PRIMARY KEY,
     nome          TEXT NOT NULL,
-    dataset       TEXT NOT NULL,
     chave_sha256  TEXT NOT NULL,
     contacto      TEXT,
     ativa         BOOLEAN NOT NULL DEFAULT TRUE
@@ -98,17 +97,22 @@ CREATE TRIGGER resultados_imutaveis BEFORE UPDATE OR DELETE ON resultados
 CREATE TRIGGER classificacoes_imutaveis BEFORE UPDATE OR DELETE ON classificacoes
     FOR EACH ROW EXECUTE FUNCTION proibir_alteracao();
 
--- {UC1.1.d} Catálogo de datasets: a ficha de cada dataset (nome, licença) e o selo e a pontuação atuais, que
--- mudam com o tempo (escritos só pelo Classificador, F4)
+-- {UC1.1.d} Catálogo de datasets: a ficha de cada dataset (fonte, formato, nome, licença) e o selo e a pontuação
+-- atuais, que mudam com o tempo (escritos só pelo Classificador, F4).
+-- Uma fonte pode ter vários datasets, um por formato: a receção escolhe o dataset pelo formato do ficheiro
+-- e recusa o envio se a fonte não tiver nenhum dataset registado para esse formato.
 CREATE TABLE catalogo (
     dataset        TEXT PRIMARY KEY,
+    fonte          TEXT NOT NULL REFERENCES fontes(id),
+    formato        TEXT NOT NULL,                 -- GTFS, GEOJSON, CSV ou KML
     nome           TEXT,
     licenca        TEXT,                          -- RN07: sem licença, a conformidade tem uma falha Importante
     ultimo_envio   TEXT REFERENCES envios(id),
     selo           TEXT,
     pontuacao      INT,
     indicacao_nap  BOOLEAN,
-    atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
+    atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (fonte, formato)
 );
 
 -- {UC5.1.d} Registo de alertas. Um alerta aberto junta as ocorrências do mesmo problema (UC5.1, fluxo 2a)
@@ -163,15 +167,24 @@ INSERT INTO regras_qualidade VALUES
     ('2026.2', TRUE, now(), 7, 30, 25, 5, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 50);
 
 -- as chaves são guardadas só como resumo SHA-256
-INSERT INTO fontes (id, nome, dataset, chave_sha256, contacto) VALUES
-    ('tub',  'Transportes Urbanos de Braga',      'tub-gtfs',  encode(sha256('demo-tub'::bytea), 'hex'),  'dados@tub.exemplo.pt'),
-    ('avic', 'AVIC — Transportes de Viana',       'avic-gtfs', encode(sha256('demo-avic'::bytea), 'hex'), 'gtfs@avic.exemplo.pt'),
-    ('cmb',  'Câmara Municipal de Braga (dados)', 'cmb-paragens', encode(sha256('demo-cmb'::bytea), 'hex'), 'sig@cmb.exemplo.pt'),
-    ('cmg',  'Câmara Municipal de Guimarães (transportes)', 'cmg-gtfs', encode(sha256('demo-cmg'::bytea), 'hex'), 'mobilidade@cmg.exemplo.pt');
+-- fontes: as seis organizações que publicam no Minho Access Point (minhoaccesspoint.eu); os contactos são fictícios
+INSERT INTO fontes (id, nome, chave_sha256, contacto) VALUES
+    ('cm-braga',     'Câmara Municipal de Braga',                    encode(sha256('demo-cm-braga'::bytea), 'hex'),     'dados@cm-braga.exemplo.pt'),
+    ('cm-guimaraes', 'Câmara Municipal de Guimarães',                encode(sha256('demo-cm-guimaraes'::bytea), 'hex'), 'dados@cm-guimaraes.exemplo.pt'),
+    ('cm-barcelos',  'Câmara Municipal de Barcelos',                 encode(sha256('demo-cm-barcelos'::bytea), 'hex'),  'dados@cm-barcelos.exemplo.pt'),
+    ('cm-famalicao', 'Câmara Municipal de Vila Nova de Famalicão',   encode(sha256('demo-cm-famalicao'::bytea), 'hex'), 'dados@cm-famalicao.exemplo.pt'),
+    ('cim-ave',      'CIM do Ave',                                   encode(sha256('demo-cim-ave'::bytea), 'hex'),      'dados@cim-ave.exemplo.pt'),
+    ('cim-cavado',   'CIM do Cávado',                                encode(sha256('demo-cim-cavado'::bytea), 'hex'),   'dados@cim-cavado.exemplo.pt');
 
--- fichas dos datasets; o de Guimarães não tem licença, para mostrar a RN07
-INSERT INTO catalogo (dataset, nome, licenca) VALUES
-    ('tub-gtfs',     'Horários dos TUB',                      'CC-BY-4.0'),
-    ('avic-gtfs',    'Horários da AVIC',                      'CC-BY-4.0'),
-    ('cmb-paragens', 'Paragens e ocupação (Braga)',           'CC0-1.0'),
-    ('cmg-gtfs',     'Horários dos transportes de Guimarães', NULL);
+-- datasets de cada fonte (registados com a fonte, {UC12.3.d}): alguns dos que estas organizações publicam no MAP,
+-- cada um num formato; a Rede Guimabus não tem licença, para mostrar a RN07
+INSERT INTO catalogo (dataset, fonte, formato, nome, licenca) VALUES
+    ('braga-rede-tp',         'cm-braga',     'GTFS',    'Rede de Transporte Público de Braga',         'CC-BY-4.0'),
+    ('braga-carregamento',    'cm-braga',     'KML',     'Pontos de Carregamento Elétrico de Braga',    'CC-BY-4.0'),
+    ('braga-estacionamento',  'cm-braga',     'GEOJSON', 'Parques de Estacionamento de Braga',          'CC-BY-4.0'),
+    ('guimaraes-guimabus',    'cm-guimaraes', 'GTFS',    'Rede de Transporte Público Guimabus',         NULL),
+    ('guimaraes-contadores',  'cm-guimaraes', 'CSV',     'Contadores de Mobilidade de Guimarães',       'CC-BY-4.0'),
+    ('barcelos-rede-tp',      'cm-barcelos',  'GTFS',    'Rede de Transporte Público de Barcelos',      'CC-BY-4.0'),
+    ('famalicao-ciclovias',   'cm-famalicao', 'GEOJSON', 'Ciclovias de Vila Nova de Famalicão',         'CC-BY-4.0'),
+    ('cim-ave-rede-tp',       'cim-ave',      'GTFS',    'Rede de Transporte Público CIM do Ave',       'CC-BY-4.0'),
+    ('cim-cavado-rede-tp',    'cim-cavado',   'GTFS',    'Rede de Transporte Público CIM do Cávado',    'CC-BY-4.0');

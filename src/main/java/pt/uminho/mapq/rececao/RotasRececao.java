@@ -1,6 +1,7 @@
 package pt.uminho.mapq.rececao;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -152,19 +153,28 @@ public class RotasRececao extends RouteBuilder {
                     "Formato não suportado. Aceites: GTFS (zip), GeoJSON, CSV e KML (RNF12)");
             return;
         }
+        // cada formato vai para o dataset da fonte registado para esse formato (uma fonte pode ter vários datasets)
+        Optional<String> dataset = bd.datasetDaFonte(fonte.get().id(), formato.get());
+        if (dataset.isEmpty()) {
+            List<String> aceites = bd.formatosDaFonte(fonte.get().id());
+            recusar(e, 422, idFonte, nome, dados.length, "A fonte " + fonte.get().id() + " não tem nenhum dataset "
+                    + "registado para o formato " + formato.get().name() + ". Formatos desta fonte: "
+                    + (aceites.isEmpty() ? "nenhum" : String.join(", ", aceites)));
+            return;
+        }
         String id = UUID.randomUUID().toString();
         // DC4: o ficheiro fica no armazenamento; a mensagem leva só a referência
         String referencia = arquivo.guardar(id, nome, dados);
         // {UC1.4.c}/{UC1.4.d}: regista o envio com o estado "em validação"
-        bd.registarEnvio(id, fonte.get(), formato.get(), referencia, nome, dados.length);
+        bd.registarEnvio(id, fonte.get(), dataset.get(), formato.get(), referencia, nome, dados.length);
 
         e.setProperty("idEnvio", id);
-        e.setProperty("evento", EnvioRegistado.de(id, fonte.get().id(), fonte.get().dataset(), formato.get(), referencia, nome));
+        e.setProperty("evento", EnvioRegistado.de(id, fonte.get().id(), dataset.get(), formato.get(), referencia, nome));
         Map<String, Object> resposta = new LinkedHashMap<>();
         resposta.put("id", id);
         resposta.put("estado", EstadoEnvio.EM_VALIDACAO.descricao());
         resposta.put("formato", formato.get().name());
-        resposta.put("dataset", fonte.get().dataset());
+        resposta.put("dataset", dataset.get());
         resposta.put("consultar", "/api/envios/" + id);
         e.getMessage().setBody(Json.texto(resposta));
     }

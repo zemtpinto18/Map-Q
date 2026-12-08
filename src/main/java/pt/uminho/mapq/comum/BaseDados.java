@@ -29,7 +29,7 @@ import pt.uminho.mapq.avaliacao.RegrasQualidade;
  */
 public final class BaseDados {
 
-    public record Fonte(String id, String nome, String dataset, String contacto) {
+    public record Fonte(String id, String nome, String contacto) {
     }
 
     private final String url;
@@ -56,13 +56,13 @@ public final class BaseDados {
         if (id == null || chave == null) {
             return Optional.empty();
         }
-        String sql = "SELECT id, nome, dataset, contacto FROM fontes WHERE id = ? AND chave_sha256 = ? AND ativa";
+        String sql = "SELECT id, nome, contacto FROM fontes WHERE id = ? AND chave_sha256 = ? AND ativa";
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, id);
             ps.setString(2, sha256(chave));
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(new Fonte(rs.getString(1), rs.getString(2), rs.getString(3),
-                        rs.getString(4))) : Optional.empty();
+                return rs.next() ? Optional.of(new Fonte(rs.getString(1), rs.getString(2), rs.getString(3)))
+                        : Optional.empty();
             }
         }
     }
@@ -81,6 +81,33 @@ public final class BaseDados {
         }
     }
 
+    /** O dataset da fonte para este formato (uma fonte pode ter vários datasets, um por formato). */
+    public Optional<String> datasetDaFonte(String fonte, Formato formato) throws SQLException {
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
+                "SELECT dataset FROM catalogo WHERE fonte = ? AND formato = ?")) {
+            ps.setString(1, fonte);
+            ps.setString(2, formato.name());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getString(1)) : Optional.empty();
+            }
+        }
+    }
+
+    /** Formatos que a fonte pode enviar (um por dataset registado), para a mensagem de recusa. */
+    public List<String> formatosDaFonte(String fonte) throws SQLException {
+        List<String> out = new ArrayList<>();
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
+                "SELECT formato, dataset FROM catalogo WHERE fonte = ? ORDER BY formato")) {
+            ps.setString(1, fonte);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(rs.getString(1) + " (" + rs.getString(2) + ")");
+                }
+            }
+        }
+        return out;
+    }
+
     public Optional<String> contactoDaFonte(String id) throws SQLException {
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement("SELECT contacto FROM fontes WHERE id = ?")) {
             ps.setString(1, id);
@@ -92,8 +119,8 @@ public final class BaseDados {
 
     // ---------------------------------------------------------------- {UC1.4.d} Arquivo de envios
 
-    public void registarEnvio(String id, Fonte fonte, Formato formato, String referencia, String nomeFicheiro,
-                              long tamanho) throws SQLException {
+    public void registarEnvio(String id, Fonte fonte, String dataset, Formato formato, String referencia,
+                              String nomeFicheiro, long tamanho) throws SQLException {
         String sql = "INSERT INTO envios (id, fonte, dataset, formato, referencia, nome_ficheiro, tamanho, estado, "
                 + "recebido_em, atualizado_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?, now(), now())";
         try (Connection c = ligar()) {
@@ -101,7 +128,7 @@ public final class BaseDados {
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setString(1, id);
                 ps.setString(2, fonte.id());
-                ps.setString(3, fonte.dataset());
+                ps.setString(3, dataset);
                 ps.setString(4, formato.name());
                 ps.setString(5, referencia);
                 ps.setString(6, nomeFicheiro);
@@ -230,16 +257,6 @@ public final class BaseDados {
 
     // ---------------------------------------------------------------- {UC2.1.d} Resultados de qualidade
 
-    public boolean jaValidado(String envioId) throws SQLException {
-        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
-                "SELECT 1 FROM validacoes WHERE envio_id = ?")) {
-            ps.setString(1, envioId);
-            try (ResultSet rs = ps.executeQuery()) {
-                return rs.next();
-            }
-        }
-    }
-
     /** Acrescenta as falhas de uma validação. Nunca altera resultados anteriores (DC8). */
     public void gravarResultados(String envioId, String versaoRegras, List<Falha> falhas) throws SQLException {
         try (Connection c = ligar()) {
@@ -311,19 +328,18 @@ public final class BaseDados {
 
     /** Selo e pontuação atuais do dataset: ao contrário dos resultados, mudam com o tempo. */
     public void atualizarCatalogo(String dataset, String envioId, Classificacao cl) throws SQLException {
-        String sql = "INSERT INTO catalogo (dataset, ultimo_envio, selo, pontuacao, indicacao_nap, atualizado_em) "
-                + "VALUES (?, ?, ?, ?, ?, now()) ON CONFLICT (dataset) DO UPDATE SET ultimo_envio = EXCLUDED.ultimo_envio, "
-                + "selo = EXCLUDED.selo, pontuacao = EXCLUDED.pontuacao, indicacao_nap = EXCLUDED.indicacao_nap, "
-                + "atualizado_em = now() "
+        // o dataset já existe no catálogo: a receção só aceita envios de datasets registados
+        String sql = "UPDATE catalogo SET ultimo_envio = ?, selo = ?, pontuacao = ?, indicacao_nap = ?, atualizado_em = now() "
+                + "WHERE dataset = ? AND (ultimo_envio IS NULL "
                 // uma mensagem repetida de um envio antigo não apaga o selo de um envio mais recente
-                + "WHERE catalogo.ultimo_envio IS NULL OR (SELECT recebido_em FROM envios WHERE id = EXCLUDED.ultimo_envio) "
-                + ">= (SELECT recebido_em FROM envios WHERE id = catalogo.ultimo_envio)";
+                + "OR (SELECT recebido_em FROM envios WHERE id = ?) >= (SELECT recebido_em FROM envios WHERE id = catalogo.ultimo_envio))";
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
-            ps.setString(1, dataset);
-            ps.setString(2, envioId);
-            ps.setString(3, cl.selo().name());
-            ps.setInt(4, cl.pontuacao());
-            ps.setBoolean(5, cl.indicacaoNap());
+            ps.setString(1, envioId);
+            ps.setString(2, cl.selo().name());
+            ps.setInt(3, cl.pontuacao());
+            ps.setBoolean(4, cl.indicacaoNap());
+            ps.setString(5, dataset);
+            ps.setString(6, envioId);
             ps.executeUpdate();
         }
     }
@@ -556,8 +572,8 @@ public final class BaseDados {
     /** Selo e pontuação atuais de cada dataset ({UC1.1.d} Catálogo de datasets). */
     public List<Map<String, Object>> listarCatalogo() throws SQLException {
         String sql = "SELECT k.dataset, f.nome, k.selo, k.pontuacao, k.atualizado_em, k.ultimo_envio, k.licenca, "
-                + "k.indicacao_nap FROM catalogo k LEFT JOIN fontes f ON f.dataset = k.dataset WHERE k.selo IS NOT NULL "
-                + "ORDER BY k.dataset";
+                + "k.indicacao_nap, k.fonte, k.formato, k.nome FROM catalogo k JOIN fontes f ON f.id = k.fonte "
+                + "WHERE k.selo IS NOT NULL ORDER BY k.fonte, k.dataset";
         List<Map<String, Object>> out = new ArrayList<>();
         try (Connection c = ligar(); Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
             while (rs.next()) {
@@ -570,26 +586,41 @@ public final class BaseDados {
                 m.put("ultimoEnvio", rs.getString(6));
                 m.put("licenca", rs.getString(7));
                 m.put("indicacaoNap", rs.getBoolean(8));
+                m.put("fonte", rs.getString(9));
+                m.put("formato", rs.getString(10));
+                m.put("nome", rs.getString(11));
                 out.add(m);
             }
         }
         return out;
     }
 
-    /** Fontes registadas, para a lista do ecrã de submissão. */
+    /** Fontes registadas e os seus datasets (um por formato), para o ecrã de submissão. */
     public List<Map<String, Object>> listarFontes() throws SQLException {
-        List<Map<String, Object>> out = new ArrayList<>();
+        Map<String, Map<String, Object>> porId = new LinkedHashMap<>();
         try (Connection c = ligar(); Statement st = c.createStatement();
-             ResultSet rs = st.executeQuery("SELECT id, nome, dataset FROM fontes WHERE ativa ORDER BY nome")) {
+             ResultSet rs = st.executeQuery("SELECT f.id, f.nome, k.dataset, k.formato, k.nome FROM fontes f "
+                     + "LEFT JOIN catalogo k ON k.fonte = f.id WHERE f.ativa ORDER BY f.nome, k.formato")) {
             while (rs.next()) {
-                Map<String, Object> m = new LinkedHashMap<>();
-                m.put("id", rs.getString(1));
+                Map<String, Object> m = porId.computeIfAbsent(rs.getString(1), id -> {
+                    Map<String, Object> f = new LinkedHashMap<>();
+                    f.put("id", id);
+                    f.put("datasets", new ArrayList<Map<String, Object>>());
+                    return f;
+                });
                 m.put("nome", rs.getString(2));
-                m.put("dataset", rs.getString(3));
-                out.add(m);
+                if (rs.getString(3) != null) {
+                    Map<String, Object> d = new LinkedHashMap<>();
+                    d.put("dataset", rs.getString(3));
+                    d.put("formato", rs.getString(4));
+                    d.put("nome", rs.getString(5));
+                    @SuppressWarnings("unchecked")
+                    List<Map<String, Object>> lista = (List<Map<String, Object>>) m.get("datasets");
+                    lista.add(d);
+                }
             }
         }
-        return out;
+        return new ArrayList<>(porId.values());
     }
 
     /** Últimos avisos enviados aos publicadores. */
