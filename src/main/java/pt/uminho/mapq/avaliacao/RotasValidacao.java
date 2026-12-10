@@ -174,7 +174,10 @@ public class RotasValidacao extends RouteBuilder {
     }
 
     @SuppressWarnings("unchecked")
-    private static void acrescentar(Exchange e, List<Falha> novas) {
+    private static void acrescentar(Exchange e, List<Falha> todas) {
+        // UC11.4: as regras que o gestor desligou deixam de ser verificadas (as obrigatórias nunca se desligam)
+        RegrasQualidade regras = e.getProperty("regras", RegrasQualidade.class);
+        List<Falha> novas = regras == null ? todas : regras.soLigadas(todas);
         List<Falha> falhas = e.getProperty(FALHAS, List.class);
         falhas.addAll(novas);
         if (novas.stream().anyMatch(f -> f.gravidade() == Gravidade.BLOQUEANTE)) {

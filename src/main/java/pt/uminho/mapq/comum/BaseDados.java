@@ -16,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import pt.uminho.mapq.avaliacao.ClassificadorQualidade.Classificacao;
 import pt.uminho.mapq.avaliacao.Falha;
@@ -157,19 +159,28 @@ public final class BaseDados {
     }
 
     /**
-     * Dias entre este envio e o envio anterior do mesmo dataset, para a regularidade de envio (RN11, RN08).
-     * Nulo se é o primeiro envio do dataset.
+     * Dias entre envios seguidos do mesmo dataset, até este envio, do mais recente para o mais antigo: o primeiro
+     * é o intervalo entre este envio e o anterior. Para a regularidade de envio (RN11, RN08; UC2.6.1, passo 3).
+     * Vazio se é o primeiro envio do dataset.
      */
-    public Integer diasDesdeEnvioAnterior(String envioId) throws SQLException {
-        String sql = "SELECT EXTRACT(EPOCH FROM (e.recebido_em - a.recebido_em)) / 86400 FROM envios e "
-                + "JOIN LATERAL (SELECT recebido_em FROM envios x WHERE x.dataset = e.dataset AND x.id <> e.id "
-                + "AND x.recebido_em < e.recebido_em ORDER BY x.recebido_em DESC LIMIT 1) a ON TRUE WHERE e.id = ?";
+    public List<Integer> intervalosAteEnvio(String envioId, int quantos) throws SQLException {
+        String sql = "SELECT x.recebido_em FROM envios e JOIN envios x ON x.dataset = e.dataset "
+                + "AND x.recebido_em <= e.recebido_em WHERE e.id = ? ORDER BY x.recebido_em DESC LIMIT ?";
+        List<Long> instantes = new ArrayList<>();
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, envioId);
+            ps.setInt(2, Math.max(1, quantos) + 1);
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? (int) Math.floor(rs.getDouble(1)) : null;
+                while (rs.next()) {
+                    instantes.add(rs.getTimestamp(1).getTime());
+                }
             }
         }
+        List<Integer> dias = new ArrayList<>();
+        for (int i = 1; i < instantes.size(); i++) {
+            dias.add((int) Math.floor((instantes.get(i - 1) - instantes.get(i)) / 86_400_000.0));
+        }
+        return dias;
     }
 
     public Optional<EstadoEnvio> estadoDoEnvio(String id) throws SQLException {
@@ -219,8 +230,11 @@ public final class BaseDados {
     // ---------------------------------------------------------------- {UC11.1.d} Regras de qualidade
 
     private static final String COLUNAS_REGRAS = "SELECT versao, dias_aviso_expiracao, dias_regularidade, "
-            + "penalizacao_importante, penalizacao_aviso, peso_completude, peso_valores, peso_atualidade, "
-            + "peso_consistencia, peso_conformidade, peso_regularidade, max_ocorrencias_por_regra FROM regras_qualidade ";
+            + "intervalos_regularidade, penalizacao_importante, penalizacao_aviso, peso_completude, peso_valores, "
+            + "peso_atualidade, peso_consistencia, peso_conformidade, peso_regularidade, minimo_bom, minimo_aceitavel, "
+            + "minimo_fraco, minimo_desatualizado, max_ocorrencias_por_regra, ativa, criada_em, criada_por, descricao, "
+            + "regras_desligadas "
+            + "FROM regras_qualidade ";
 
     /** O conjunto de regras ativo (o mais recente). */
     public RegrasQualidade regrasAtivas() throws SQLException {
@@ -245,14 +259,176 @@ public final class BaseDados {
 
     private static RegrasQualidade regras(ResultSet rs) throws SQLException {
         Map<Dimensao, Double> pesos = new EnumMap<>(Dimensao.class);
-        pesos.put(Dimensao.COMPLETUDE, rs.getDouble(6));
-        pesos.put(Dimensao.VALORES, rs.getDouble(7));
-        pesos.put(Dimensao.ATUALIDADE, rs.getDouble(8));
-        pesos.put(Dimensao.CONSISTENCIA, rs.getDouble(9));
-        pesos.put(Dimensao.CONFORMIDADE, rs.getDouble(10));
-        pesos.put(Dimensao.REGULARIDADE, rs.getDouble(11));
-        return new RegrasQualidade(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5), pesos,
-                rs.getInt(12));
+        int i = 7;
+        for (Dimensao d : Dimensao.values()) { // pela ordem do enumerado: completude ... regularidade
+            pesos.put(d, rs.getDouble(i++));
+        }
+        return new RegrasQualidade(rs.getString(1), rs.getInt(2), rs.getInt(3), rs.getInt(4), rs.getInt(5),
+                rs.getInt(6), pesos, rs.getInt(13), rs.getInt(14), rs.getInt(15), rs.getInt(16), rs.getInt(17),
+                desligadas(rs.getString(22)));
+    }
+
+    /** UC11.4: as regras desligadas guardam-se como códigos separados por vírgulas (ex.: "F03,K08"). */
+    private static Set<String> desligadas(String texto) {
+        Set<String> s = new TreeSet<>();
+        if (texto != null) {
+            for (String c : texto.split(",")) {
+                if (!c.isBlank()) {
+                    s.add(c.trim());
+                }
+            }
+        }
+        return s;
+    }
+
+    /** Todas as versões das regras, da mais recente para a mais antiga (UC11.0: histórico das alterações). */
+    public List<Map<String, Object>> listarVersoesRegras() throws SQLException {
+        List<Map<String, Object>> out = new ArrayList<>();
+        try (Connection c = ligar(); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery(COLUNAS_REGRAS + "ORDER BY criada_em DESC")) {
+            while (rs.next()) {
+                Map<String, Object> m = regrasParaMapa(regras(rs));
+                m.put("ativa", rs.getBoolean(18));
+                m.put("criadaEm", String.valueOf(rs.getTimestamp(19).toInstant()));
+                m.put("criadaPor", rs.getString(20));
+                m.put("descricao", rs.getString(21));
+                out.add(m);
+            }
+        }
+        return out;
+    }
+
+    /** As regras num mapa simples, para a interface (os pesos em percentagem). */
+    public static Map<String, Object> regrasParaMapa(RegrasQualidade r) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("versao", r.versao());
+        Map<String, Object> pesos = new LinkedHashMap<>();
+        for (Dimensao d : Dimensao.values()) {
+            pesos.put(d.name().toLowerCase(), Math.round(r.pesos().getOrDefault(d, 0.0) * 10000) / 100.0);
+        }
+        m.put("pesos", pesos);
+        m.put("penalizacaoImportante", r.penalizacaoImportante());
+        m.put("penalizacaoAviso", r.penalizacaoAviso());
+        m.put("minimoBom", r.minimoBom());
+        m.put("minimoAceitavel", r.minimoAceitavel());
+        m.put("minimoFraco", r.minimoFraco());
+        m.put("minimoDesatualizado", r.minimoDesatualizado());
+        m.put("diasRegularidade", r.diasRegularidade());
+        m.put("intervalosRegularidade", r.intervalosRegularidade());
+        m.put("diasAvisoExpiracao", r.diasAvisoExpiracao());
+        m.put("regrasDesligadas", new ArrayList<>(r.regrasDesligadas()));
+        return m;
+    }
+
+    /** {UC11.0} O gestor do Pentágono com esta chave (perfil de configuração, RFT01, RFT02). */
+    public Optional<String> autenticarGestor(String chave) throws SQLException {
+        if (chave == null || chave.isBlank()) {
+            return Optional.empty();
+        }
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
+                "SELECT nome FROM gestores WHERE chave_sha256 = ?")) {
+            ps.setString(1, sha256(chave));
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(rs.getString(1)) : Optional.empty();
+            }
+        }
+    }
+
+    /**
+     * UC11.2 e UC11.3, passo 4: guarda uma versão nova das regras, que passa a ser a ativa. As anteriores ficam
+     * guardadas: os envios já validados mantêm a versão com que foram avaliados (RFT04). Devolve a versão nova.
+     */
+    public String criarVersaoRegras(RegrasQualidade r, String gestor, String descricao) throws SQLException {
+        try (Connection c = ligar()) {
+            c.setAutoCommit(false);
+            try {
+                String versao;
+                try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+                        "SELECT count(*) FROM regras_qualidade")) {
+                    rs.next();
+                    versao = java.time.Year.now() + "." + (rs.getInt(1) + 3); // a primeira é a 2026.3
+                }
+                try (Statement st = c.createStatement()) {
+                    st.executeUpdate("UPDATE regras_qualidade SET ativa = FALSE WHERE ativa");
+                }
+                try (PreparedStatement ps = c.prepareStatement("INSERT INTO regras_qualidade (versao, ativa, criada_por, "
+                        + "descricao, dias_aviso_expiracao, dias_regularidade, intervalos_regularidade, "
+                        + "penalizacao_importante, penalizacao_aviso, peso_completude, peso_valores, peso_atualidade, "
+                        + "peso_consistencia, peso_conformidade, peso_regularidade, minimo_bom, minimo_aceitavel, "
+                        + "minimo_fraco, minimo_desatualizado, max_ocorrencias_por_regra, regras_desligadas) "
+                        + "VALUES (?, TRUE, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                    int i = 1;
+                    ps.setString(i++, versao);
+                    ps.setString(i++, gestor);
+                    ps.setString(i++, descricao);
+                    ps.setInt(i++, r.diasAvisoExpiracao());
+                    ps.setInt(i++, r.diasRegularidade());
+                    ps.setInt(i++, r.intervalosRegularidade());
+                    ps.setInt(i++, r.penalizacaoImportante());
+                    ps.setInt(i++, r.penalizacaoAviso());
+                    for (Dimensao d : Dimensao.values()) {
+                        ps.setDouble(i++, r.pesos().getOrDefault(d, 0.0));
+                    }
+                    ps.setInt(i++, r.minimoBom());
+                    ps.setInt(i++, r.minimoAceitavel());
+                    ps.setInt(i++, r.minimoFraco());
+                    ps.setInt(i++, r.minimoDesatualizado());
+                    ps.setInt(i++, r.maxOcorrenciasPorRegra());
+                    ps.setString(i, String.join(",", r.regrasDesligadas()));
+                    ps.executeUpdate();
+                }
+                c.commit();
+                return versao;
+            } catch (SQLException ex) {
+                c.rollback();
+                throw ex;
+            }
+        }
+    }
+
+    /** Quantos envios o MAP-Q publicou no Portal MAP (para o painel; sobrevive aos reinícios, ao contrário do simulador). */
+    public int contarPublicados() throws SQLException {
+        try (Connection c = ligar(); Statement st = c.createStatement();
+             ResultSet rs = st.executeQuery("SELECT count(*) FROM envios WHERE estado = 'PUBLICADO'")) {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
+
+    /**
+     * UC11.4: em quantos datasets cada regra encontrou falhas no último envio (para o gestor saber que regras
+     * estão a afetar dados reais antes de as desligar).
+     */
+    public Map<String, Integer> datasetsComFalhaPorRegra() throws SQLException {
+        Map<String, Integer> out = new LinkedHashMap<>();
+        try (Connection c = ligar(); Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+                "SELECT r.regra, count(DISTINCT k.dataset) FROM catalogo k JOIN resultados r ON r.envio_id = k.ultimo_envio "
+                        + "GROUP BY r.regra")) {
+            while (rs.next()) {
+                out.put(rs.getString(1), rs.getInt(2));
+            }
+        }
+        return out;
+    }
+
+    /** O último envio classificado de cada dataset, para simular regras novas (UC11.3, passo 3). */
+    public List<Map<String, Object>> ultimosEnviosClassificados() throws SQLException {
+        String sql = "SELECT k.dataset, k.nome, k.fonte, k.ultimo_envio, k.selo, k.pontuacao FROM catalogo k "
+                + "WHERE k.ultimo_envio IS NOT NULL AND k.selo IS NOT NULL ORDER BY k.fonte, k.dataset";
+        List<Map<String, Object>> out = new ArrayList<>();
+        try (Connection c = ligar(); Statement st = c.createStatement(); ResultSet rs = st.executeQuery(sql)) {
+            while (rs.next()) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("dataset", rs.getString(1));
+                m.put("nome", rs.getString(2));
+                m.put("fonte", rs.getString(3));
+                m.put("envio", rs.getString(4));
+                m.put("selo", rs.getString(5));
+                m.put("pontuacao", rs.getInt(6));
+                out.add(m);
+            }
+        }
+        return out;
     }
 
     // ---------------------------------------------------------------- {UC2.1.d} Resultados de qualidade
@@ -307,8 +483,8 @@ public final class BaseDados {
 
     public void gravarClassificacao(String envioId, String versaoRegras, Classificacao cl) throws SQLException {
         String sql = "INSERT INTO classificacoes (envio_id, versao_regras, bloqueante, pontuacao, selo, indicacao_nap, "
-                + "completude, valores, atualidade, consistencia, conformidade, regularidade) "
-                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (envio_id) DO NOTHING";
+                + "completude, valores, atualidade, consistencia, conformidade, regularidade, media) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (envio_id) DO NOTHING";
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, envioId);
             ps.setString(2, versaoRegras);
@@ -320,6 +496,7 @@ public final class BaseDados {
             for (Dimensao d : Dimensao.values()) { // pela ordem do enumerado: completude ... regularidade
                 ps.setInt(i++, cl.porDimensao().getOrDefault(d, 0));
             }
+            ps.setInt(i, cl.media());
             ps.executeUpdate();
         }
     }
@@ -476,7 +653,7 @@ public final class BaseDados {
                 }
             }
             try (PreparedStatement ps = c.prepareStatement("SELECT bloqueante, pontuacao, selo, completude, valores, "
-                    + "atualidade, consistencia, conformidade, versao_regras, regularidade, indicacao_nap "
+                    + "atualidade, consistencia, conformidade, versao_regras, regularidade, indicacao_nap, media "
                     + "FROM classificacoes WHERE envio_id = ?")) {
                 ps.setString(1, id);
                 try (ResultSet rs = ps.executeQuery()) {
@@ -495,6 +672,9 @@ public final class BaseDados {
                         cl.put("porDimensao", dims);
                         cl.put("versaoRegras", rs.getString(9));
                         cl.put("indicacaoNap", rs.getBoolean(11));
+                        cl.put("media", rs.getObject(12) == null ? null : rs.getInt(12));
+                        // os valores da versão das regras usada, para o relatório explicar a pontuação (UC6.1)
+                        cl.put("regras", regrasParaMapa(regras(rs.getString(9))));
                         r.put("classificacao", cl);
                     }
                 }
@@ -529,6 +709,7 @@ public final class BaseDados {
                 }
             }
             r.put("historico", historico);
+            r.put("percurso", percurso(c, id));
             return Optional.of(r);
         }
     }
@@ -643,6 +824,49 @@ public final class BaseDados {
                     m.put("enviadoEm", String.valueOf(rs.getTimestamp(7).toInstant()));
                     m.put("gravidade", rs.getString(8));
                     m.put("ocorrencias", rs.getInt(9));
+                    out.add(m);
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * O percurso completo de um envio pelos filtros, para o histórico do relatório (UC6.1): o que cada filtro
+     * registou (receção F1, validação F3, classificação F4, alerta F6, aviso F7) e as mudanças de estado que não
+     * repetem esses passos (a aguardar publicação, a aguardar metadados, publicado, rejeitado), por ordem de tempo.
+     */
+    private List<Map<String, Object>> percurso(Connection c, String id) throws SQLException {
+        String sql = "SELECT em, tipo, a, b, x FROM ("
+                + "SELECT e.recebido_em AS em, 'RECEBIDO' AS tipo, e.tamanho::text AS a, NULL AS b, NULL AS x, 1 AS o "
+                + "FROM envios e WHERE e.id = ? "
+                + "UNION ALL SELECT v.validado_em, 'VALIDADO', v.falhas::text, v.versao_regras, NULL, 2 "
+                + "FROM validacoes v WHERE v.envio_id = ? "
+                + "UNION ALL SELECT k.calculado_em, 'CLASSIFICADO', k.selo, k.pontuacao::text, "
+                + "CASE WHEN k.bloqueante THEN 'rejeitado' WHEN k.indicacao_nap THEN 'nap' ELSE '' END, 3 "
+                + "FROM classificacoes k WHERE k.envio_id = ? "
+                + "UNION ALL SELECT a.criado_em, 'ALERTA', a.tipo, a.motivo, NULL, 4 FROM alertas a WHERE a.envio_id = ? "
+                + "UNION ALL SELECT w.enviado_em, 'AVISO', w.canal, w.destinatario, NULL, 5 "
+                + "FROM avisos w JOIN alertas a ON a.id = w.alerta_id WHERE a.envio_id = ? "
+                + "UNION ALL SELECT t.em, 'ESTADO', t.para, t.motivo, NULL, 6 FROM transicoes t "
+                + "WHERE t.envio_id = ? AND t.para NOT IN ('EM_VALIDACAO', 'PRONTO_A_PUBLICAR')"
+                + ") p ORDER BY em, o";
+        List<Map<String, Object>> out = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 1; i <= 6; i++) {
+                ps.setString(i, id);
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("em", String.valueOf(rs.getTimestamp(1).toInstant()));
+                    m.put("tipo", rs.getString(2));
+                    m.put("a", rs.getString(3));
+                    m.put("b", rs.getString(4));
+                    m.put("x", rs.getString(5));
+                    if ("ESTADO".equals(rs.getString(2))) {
+                        m.put("estado", EstadoEnvio.valueOf(rs.getString(3)).descricao());
+                    }
                     out.add(m);
                 }
             }

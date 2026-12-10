@@ -81,7 +81,8 @@ public class RotasClassificacao extends RouteBuilder {
         // as mesmas regras com que o envio foi validado (RNF06)
         RegrasQualidade regras = bd.regras(v.versaoRegras());
         List<Falha> falhas = bd.falhasDoEnvio(v.id());
-        Classificacao cl = classificador.classificar(falhas, regras, bd.diasDesdeEnvioAnterior(v.id()));
+        Classificacao cl = classificador.classificar(falhas, regras,
+                bd.intervalosAteEnvio(v.id(), regras.intervalosRegularidade()));
         bd.gravarClassificacao(v.id(), regras.versao(), cl);
 
         List<Saida> saidas = new ArrayList<>();

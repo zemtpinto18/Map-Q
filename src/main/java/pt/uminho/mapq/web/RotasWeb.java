@@ -78,8 +78,12 @@ public class RotasWeb extends RouteBuilder {
                 });
         // estado do Portal MAP simulado, pedido pelo servidor (a página não fala diretamente com o simulador)
         from("platform-http:/api/demo/portal?httpMethodRestrict=GET").routeId("demo-portal")
-                .process(e -> Json.responder(e, 200, Json.MAPPER.readValue(
-                        pedirAoSimulador("GET", "/simulador/publicados"), Map.class)));
+                .process(e -> {
+                    Map<String, Object> m = new java.util.LinkedHashMap<>(Json.MAPPER.readValue(
+                            pedirAoSimulador("GET", "/simulador/publicados"), Map.class));
+                    m.put("publicadosMapq", bd.contarPublicados()); // a contagem do MAP-Q, não a do simulador
+                    Json.responder(e, 200, m);
+                });
         from("platform-http:/api/demo/portal/disponivel?httpMethodRestrict=POST").routeId("demo-portal-disponivel")
                 .process(e -> {
                     String valor = String.valueOf(Boolean.parseBoolean(e.getIn().getHeader("valor", "true", String.class)));
@@ -96,7 +100,7 @@ public class RotasWeb extends RouteBuilder {
 
     }
 
-    private static String recurso(String caminho) {
+    static String recurso(String caminho) {
         byte[] b = recursoBytes(caminho);
         return b == null ? "<h1>Interface não encontrada</h1>" : new String(b, java.nio.charset.StandardCharsets.UTF_8);
     }

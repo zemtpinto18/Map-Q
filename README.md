@@ -183,18 +183,38 @@ Sem essa data não há falha, porque estes formatos não a exigem.
 | Consistência | G08 identificador repetido (A) · G09 elemento repetido (A) | S02 número de colunas diferente do cabeçalho (I) · S07 linha repetida (A) | M07 identificador repetido (A) · M10 elemento repetido (A) |
 | Conformidade | G02 não é FeatureCollection (B) · G10 geometria desconhecida (I) · G11 elemento que não é Feature (I) · G12 membro `crs` (A) | S08 coluna sem nome ou repetida (I) · S09 não está em UTF-8 (I) | M08 a raiz não é `<kml>` (B) · M09 sem o espaço de nomes do KML 2.2 (I) |
 
-A licença (F06, RN07) e a classificação (F4) são iguais para todos os formatos.
+A licença (F06, RN07), o processamento (P01, P02) e a classificação (F4) são iguais para todos os formatos.
+
+**Ligar e desligar regras (UC11.4).** A lista de todas as regras, com o código, a dimensão, a gravidade e os
+formatos, está em `avaliacao/CatalogoRegras.java`. No ecrã de regras (passo 1), o Gestor do Pentágono desliga ou
+volta a ligar cada uma; a escolha fica na versão das regras (coluna `regras_desligadas`) e só vale para os envios
+seguintes. A validação (F3) deixa de registar as falhas das regras desligadas. As obrigatórias têm cadeado e não se
+podem desligar (fluxo 2a; o servidor recusa com 422): as Bloqueantes, exigidas pelo standard do formato, e as que
+vêm de regras de negócio do M1 (A01 da RN01, A02 da RN10, F06 da RN07).
 
 **Selo** (M1, secção 7.5, por esta ordem): RN05 com uma falha Bloqueante o envio é rejeitado; RN01 calendário
 expirado dá Desatualizado; RN04 com uma falha Importante dá Fraco; RN03 só com Avisos dá Aceitável; RN02 sem
 falhas dá Bom. **Publicação** (RN06): todos os selos são publicados, mas só Bom e Aceitável são indicados para o
 NAP; Fraco e Desatualizado avisam o publicador.
 
-**Pontuação** (RN11): média ponderada de seis dimensões, com pesos iguais. As cinco primeiras começam em 100 e
-perdem 25 pontos por regra com falhas Importantes e 5 por regra com Avisos (com o calendário expirado, a
-atualidade fica a 0). A sexta, a regularidade de envio, vem do histórico do dataset: 100 se o envio anterior foi
-há 30 dias ou menos (RN08), e menos 25 por cada 30 dias de atraso. A pontuação não decide o selo. Os valores
-estão na tabela `regras_qualidade` e são propostas a confirmar com o cliente.
+**Pontuação** (RN11, revista no M3), em três passos:
+1. *Nota de cada dimensão.* As cinco dimensões do ficheiro começam em 100 e perdem 25 pontos por cada regra
+   diferente com falhas Importantes e 5 por cada regra com Avisos (com o calendário expirado, a atualidade fica a
+   0). A sexta, a regularidade de envio, vem do histórico do dataset (UC2.6.1, passo 3): a percentagem dos últimos
+   6 intervalos entre envios que chegaram dentro dos 30 dias da RN08 (primeiro envio: 100).
+2. *Média ponderada* das seis notas, com pesos iguais por omissão.
+3. *Posição na faixa do selo.* O selo continua a ser decidido pelas falhas (acima); a média coloca o dataset
+   dentro da faixa de pontos do seu selo: Bom 90–100, Aceitável 70–89, Fraco 40–69, Desatualizado 20–39
+   (pontuação = mínimo + média ÷ 100 × largura). Ex.: só falta a licença → selo Fraco, média 96 → 68 pontos.
+   Assim, um selo melhor tem sempre mais pontos do que um pior.
+
+Todos estes valores (pesos, pontos por falha, faixas, prazos das RN08 e RN10, regras desligadas) estão na tabela `regras_qualidade`,
+com versões, e mudam-se no ecrã **Regras de qualidade** (`http://localhost:8081/regras`, botão no cabeçalho do
+painel; UC11.2 a UC11.4). O ecrã explica o cálculo, mostra o efeito num exemplo e nos datasets atuais, recusa
+valores incoerentes (UC11.3, fluxo 3a) e só guarda com a chave do Gestor do Pentágono (na demonstração,
+`demo-gestor`). Cada alteração cria uma versão nova, registada com o nome do gestor e o motivo, que só vale para
+os envios seguintes (RFT03, RFT04). A configuração é feita pelo Gestor do Pentágono no ecrã (UC11.3); o ecrã
+comunica com o servidor web por pedidos internos (`/api/regras` e `/api/regras/simular`), como o resto do painel.
 
 ## Simplificações em relação ao M2
 

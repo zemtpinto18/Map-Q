@@ -137,3 +137,33 @@ if command -v jq >/dev/null; then curl -s "$CKAN/simulador/publicados" | jq '.da
 titulo "Alertas (UC5.1) e avisos enviados aos publicadores (UC5.2)"
 psql_mapq "SELECT id, dataset, tipo, gravidade, ocorrencias, left(motivo, 60) AS motivo FROM alertas ORDER BY id"
 psql_mapq "SELECT a.tipo, v.canal, v.destinatario, left(v.texto, 70) AS texto FROM avisos v JOIN alertas a ON a.id = v.alerta_id ORDER BY v.id"
+
+titulo "UC11.3 Regras de qualidade: o que o ecrã de configuração pede ao servidor (versão ativa, simulação, guardar)"
+nota "A pontuação fica na faixa do selo (Bom 90-100, Aceitável 70-89, Fraco 40-69, Desatualizado 20-39). Ecrã: $API/regras"
+if command -v jq >/dev/null; then curl -s "$API/api/regras" | jq '.ativa'; else curl -s "$API/api/regras" | head -c 600; echo; fi
+nota "Se a conformidade passasse a valer 30 % (as outras 14 %): pontuação atual -> nova, por dataset"
+SIM='{"pesos":{"completude":14,"valores":14,"atualidade":14,"consistencia":14,"conformidade":30,"regularidade":14}}'
+if command -v jq >/dev/null; then
+  curl -s -X POST "$API/api/regras/simular" -H "Content-Type: application/json" -d "$SIM" \
+    | jq -r '.datasets[] | "  \(.dataset): \(.selo) \(.pontuacao) -> \(.novaPontuacao)"'
+else
+  curl -s -X POST "$API/api/regras/simular" -H "Content-Type: application/json" -d "$SIM"; echo
+fi
+nota "Sem a chave do Gestor do Pentágono, não se pode guardar (401):"
+curl -s -o /dev/null -w '  HTTP %{http_code}\n' -X POST "$API/api/regras" -H "Content-Type: application/json" -d "$SIM"
+
+titulo "UC11.4 Ativar ou desativar regra: as regras de validação, com cadeado nas obrigatórias"
+if command -v jq >/dev/null; then
+  curl -s "$API/api/regras" | jq -r '"  \(.catalogo | length) regras, \([.catalogo[] | select(.obrigatoria)] | length) obrigatórias (não se podem desligar)"'
+fi
+nota "Se a S04 (hora inválida, CSV) fosse desligada: selo e pontuação por dataset"
+SIM4='{"regrasDesligadas":["S04"]}'
+if command -v jq >/dev/null; then
+  curl -s -X POST "$API/api/regras/simular" -H "Content-Type: application/json" -d "$SIM4" \
+    | jq -r '.datasets[] | select(.novoSelo != .selo or .novaPontuacao != .pontuacao) | "  \(.dataset): \(.selo) \(.pontuacao) -> \(.novoSelo) \(.novaPontuacao)"'
+else
+  curl -s -X POST "$API/api/regras/simular" -H "Content-Type: application/json" -d "$SIM4"; echo
+fi
+nota "Uma regra exigida pelo standard (C02, ficheiro obrigatório em falta) não se pode desligar (UC11.4, fluxo 2a: 422):"
+curl -s -w '\n  HTTP %{http_code}\n' -X POST "$API/api/regras" -H "Content-Type: application/json" -H "X-Chave-Gestor: demo-gestor" \
+  -d '{"regrasDesligadas":["C02"],"descricao":"teste do fluxo 2a"}'

@@ -18,6 +18,7 @@ import pt.uminho.mapq.comum.ClienteEstadoEnvio;
 import pt.uminho.mapq.comum.Config;
 import pt.uminho.mapq.publicacao.RotasPublicacao;
 import pt.uminho.mapq.rececao.RotasRececao;
+import pt.uminho.mapq.web.RotasRegras;
 import pt.uminho.mapq.web.RotasWeb;
 
 /**
@@ -47,6 +48,7 @@ public final class Aplicacao {
         }
         if (todos || nos.contains("web")) {
             main.configure().addRoutesBuilder(new RotasWeb(bd));
+            main.configure().addRoutesBuilder(new RotasRegras(bd)); // UC11.0 Configurar regras de qualidade
         }
         if (todos || nos.contains("validacao")) {
             main.configure().addRoutesBuilder(new RotasValidacao(bd, arquivo, Clock.systemDefaultZone()));

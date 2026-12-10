@@ -30,7 +30,7 @@
 html,body{margin:0;background:var(--carvao);color:var(--tinta);font-family:var(--font);font-size:14px;line-height:1.45}
 button,select,input{font-family:inherit}
 :focus-visible{outline:3px solid var(--azul);outline-offset:2px}
-.wrap{max-width:1640px;margin:0 auto;padding:0 28px}
+.wrap{max-width:1920px;margin:0 auto;padding:0 28px}
 .num{font-variant-numeric:tabular-nums}
 
 /* ---------------- banda escura: topo + percurso */
@@ -70,17 +70,26 @@ button,select,input{font-family:inherit}
 .folha .vazio{color:rgba(255,255,255,.55)}
 .folha ::-webkit-scrollbar{width:8px}.folha ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:8px}
 .folha ::-webkit-scrollbar-track{background:transparent}
-.top{display:flex;align-items:center;gap:20px;padding-top:26px;padding-bottom:26px;border-bottom:1px solid rgba(255,255,255,.08)}
+/* cabeçalho comum aos dois ecrãs: marca à esquerda, separadores ao centro, cliente à direita */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;padding-top:26px;padding-bottom:26px;border-bottom:1px solid rgba(255,255,255,.08)}
+.marca{display:flex;align-items:center;gap:20px;min-width:0}
 .logo{width:82px;flex:none}
 .logo img{width:82px;height:auto;display:block}
-.brand h1{margin:0;font-weight:800;font-size:36px;line-height:1;letter-spacing:.01em}
+.brand h1{margin:0;font-weight:800;font-size:36px;line-height:1;letter-spacing:.01em;color:#fff}
 .brand p{margin:7px 0 0;color:rgba(255,255,255,.65);font-size:15px}
+.nav{display:flex;gap:4px;padding:5px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.nav a{display:flex;align-items:center;gap:8px;padding:10px 18px;border-radius:10px;color:rgba(255,255,255,.7);text-decoration:none;font-weight:700;font-size:14px;white-space:nowrap}
+.nav a svg{width:16px;height:16px}
+.nav a:hover{color:#fff;background:rgba(255,255,255,.06)}
+.nav a.on{background:#fff;color:#1F2324}
+.nav a:focus-visible{outline:2px solid #7CB0DF;outline-offset:2px}
+.cli{justify-self:end;display:flex;align-items:center;gap:18px}
+.cli span{font-size:12.5px;color:rgba(255,255,255,.5);padding-right:18px;border-right:1px solid rgba(255,255,255,.14);line-height:2.8}
+.cli img{height:70px;width:auto;display:block}
+@media (max-width:1100px){.top{grid-template-columns:1fr auto}.nav{grid-column:1/-1;grid-row:2;justify-self:center}}
+@media (max-width:700px){.top{grid-template-columns:1fr}.cli{justify-self:start}.cli img{height:48px}.brand h1{font-size:28px}.logo,.logo img{width:62px}}
 .spacer{flex:1}
-.cliente{display:flex;align-items:center;gap:14px;background:#fff;border-radius:12px;padding:10px 22px 10px 18px;margin-left:6px;
-  box-shadow:0 0 0 4px rgba(255,255,255,.08)}
-.cliente span{font-size:12.5px;color:var(--cinza);padding-right:14px;border-right:1px solid var(--linha);line-height:2.6}
-.cliente img{height:68px;width:auto;display:block}
-.portal{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.14)}
+.portal{display:flex;align-items:center;gap:12px;padding:6px 6px 6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);margin-left:auto;align-self:center}
 .portal .lbl{font-size:12px;color:rgba(255,255,255,.6);line-height:1.25}
 .portal .lbl b{display:block;color:#fff;font-size:13px;font-weight:600}
 .dot{width:9px;height:9px;border-radius:50%;background:#6FD39A;box-shadow:0 0 0 4px rgba(111,211,154,.18);flex:none}
@@ -230,41 +239,59 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .qbtn small .fb.p{height:17px;font-size:10.5px;padding:0 5px;margin-right:4px}
 .qbtn .selo{font-size:11.5px;padding:3px 9px;min-width:92px;text-align:center}
 /* ---------------- o percurso (linha de metro) */
-.linha .cab{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.linha .cab{display:flex;align-items:baseline;justify-content:space-between;gap:18px}
 .linha h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
 .linha .cab span{color:rgba(255,255,255,.55);font-size:12.5px}
 .mapa{position:relative;aspect-ratio:1000/290;margin-top:4px;margin-bottom:84px}
 .mapa>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.estrada{fill:none;stroke:#3A4245;stroke-width:34;stroke-linecap:round}
-.tracejado{fill:none;stroke:rgba(255,255,255,.28);stroke-width:2;stroke-dasharray:10 12}
-.feito{fill:none;stroke:url(#gFeito);stroke-width:9;filter:drop-shadow(0 0 6px rgba(123,97,255,.45));stroke-linecap:round;stroke-dasharray:100 100;stroke-dashoffset:100}
-#track.erro .feito{stroke:var(--rej)}
-.desvio{fill:none;stroke:#3A4245;stroke-width:12;stroke-linecap:round;stroke-dasharray:2 16;transition:stroke .3s}
-.mapa:has(#branch.on) .desvio{stroke:var(--laranja)}
-.paragens circle{fill:var(--carvao);stroke:#fff;stroke-width:4}
+/* estrada: berma clara, asfalto e tracejado por cima; o progresso do envio acende as bermas */
+.berma{fill:none;stroke:rgba(255,255,255,.16);stroke-width:40;stroke-linecap:round}
+.estrada{fill:none;stroke:#353C3F;stroke-width:36;stroke-linecap:round}
+.feito{fill:none;stroke:url(#gFeito);stroke-width:40;filter:drop-shadow(0 0 8px rgba(123,97,255,.5));stroke-linecap:butt;stroke-dasharray:100 100;stroke-dashoffset:100}
+#track.erro .feito{stroke:var(--rej);filter:drop-shadow(0 0 8px rgba(217,72,59,.5))}
+.asfalto{fill:none;stroke:#353C3F;stroke-width:30;stroke-linecap:round}
+.tracejado{fill:none;stroke:rgba(255,255,255,.55);stroke-width:2;stroke-dasharray:12 12}
+.corte{fill:none;stroke:rgba(31,35,36,.7);stroke-width:44;opacity:0;transition:opacity .4s}
+.barreira{opacity:0;transition:opacity .4s}
+#track.erro .corte,#track.erro .barreira{opacity:1}
+/* ramo das falhas */
+.desvio-b{fill:none;stroke:rgba(255,255,255,.12);stroke-width:20;stroke-linecap:round;transition:stroke .3s}
+.desvio{fill:none;stroke:#353C3F;stroke-width:16;stroke-linecap:round;transition:stroke .3s}
+.desvio-c{fill:none;stroke:rgba(255,255,255,.3);stroke-width:1.6;stroke-dasharray:6 7;transition:stroke .3s}
+.mapa:has(#branch.on) .desvio{stroke:color-mix(in srgb,var(--laranja) 35%,#353C3F)}
+.mapa:has(#branch.on) .desvio-b{stroke:color-mix(in srgb,var(--laranja) 70%,transparent)}
+.mapa:has(#branch.on) .desvio-c{stroke:#FFB48A}
+.paragens circle{fill:#fff;stroke:var(--carvao);stroke-width:5;r:9}
 .bus{transition:opacity .3s}
-.bus rect:first-child{fill:var(--azul);stroke:var(--carvao);stroke-width:2.5}
+.bus .corpo{fill:var(--azul);stroke:var(--carvao);stroke-width:2.5}
+.bus .luz{fill:url(#gLuz)}.bus .farol{fill:#FFE58A}.bus .trasl{fill:#FF6B5A}
 .bus .vidro{fill:var(--carvao);opacity:.8}.bus .roda{fill:var(--carvao)}
-.bus.wait rect:first-child{fill:var(--amarelo)}.bus.bad rect:first-child{fill:var(--rej)}.bus.done rect:first-child{fill:#6FD39A}
+.bus.wait .corpo{fill:var(--amarelo)}.bus.bad .corpo{fill:var(--rej)}.bus.done .corpo{fill:#6FD39A}
 /* cada filtro é uma placa de paragem */
 .st{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;width:18.6%;z-index:1}
-.placa{width:100%;background:#F2F4F5;color:var(--tinta);border-radius:8px;border-top:7px solid #6B7477;padding:10px 10px 11px;
-  display:flex;gap:7px;align-items:center;box-shadow:0 6px 16px rgba(0,0,0,.25);transition:all .35s ease;opacity:.55}
-.placa .ic{width:34px;height:34px;border-radius:7px;background:#DDE2E4;color:var(--cinza);display:grid;place-items:center;flex:none;transition:all .35s}
+/* placas de vidro escuro, como os cartões dos selos */
+.placa{width:100%;background:rgba(255,255,255,.07);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff;border-radius:8px;
+  border:1px solid rgba(255,255,255,.14);border-top:5px solid rgba(255,255,255,.25);padding:10px 10px 11px;
+  display:flex;gap:7px;align-items:center;box-shadow:0 8px 24px rgba(0,0,0,.3);transition:all .35s ease;opacity:.6}
+.placa .ic{width:34px;height:34px;border-radius:7px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.7);display:grid;place-items:center;flex:none;transition:all .35s}
 .placa .ic svg{width:19px;height:19px}
 .placa b{display:block;font-size:14.5px;font-weight:800;line-height:1.15}
-.placa small{display:block;color:var(--cinza);font-size:11.5px;line-height:1.25;margin-top:1px}
-.poste{width:4px;height:34px;background:#8A9396;border-radius:0 0 2px 2px}
+.placa small{display:block;color:rgba(255,255,255,.6);font-size:11.5px;line-height:1.25;margin-top:1px}
+.poste{width:4px;height:34px;background:rgba(255,255,255,.3);border-radius:0 0 2px 2px}
 .st.on .placa,.st.now .placa,.st.bad .placa,.st.wait .placa{opacity:1}
-.st.on .placa{border-top-color:var(--azul)}.st.on .ic{background:var(--azul-soft);color:var(--azul-esc)}
-.st.now .placa{border-top-color:var(--azul);box-shadow:0 0 0 4px rgba(124,176,223,.35),0 6px 16px rgba(0,0,0,.25)}
+.st.on .placa{border-top-color:var(--azul)}.st.on .ic{background:rgba(124,176,223,.18);color:var(--azul)}
+/* a placa onde o envio está pulsa (azul a andar, amarelo à espera do portal) */
+.st.now .placa{border-top-color:var(--azul);animation:pulsoA 1.8s ease-in-out infinite}
+@keyframes pulsoA{0%,100%{box-shadow:0 0 0 0 rgba(124,176,223,.55),0 8px 24px rgba(0,0,0,.3)}60%{box-shadow:0 0 0 10px rgba(124,176,223,0),0 8px 24px rgba(0,0,0,.3)}}
+@keyframes pulsoW{0%,100%{box-shadow:0 0 0 0 rgba(229,194,80,.55),0 8px 24px rgba(0,0,0,.3)}60%{box-shadow:0 0 0 10px rgba(229,194,80,0),0 8px 24px rgba(0,0,0,.3)}}
 .st.now .ic{background:var(--azul);color:var(--carvao)}
 .st.bad .placa{border-top-color:var(--rej)}.st.bad .ic{background:var(--rej);color:#fff}
-.st.wait .placa{border-top-color:var(--amarelo);box-shadow:0 0 0 4px rgba(229,194,80,.35),0 6px 16px rgba(0,0,0,.25)}
+.st.wait .placa{border-top-color:var(--amarelo);animation:pulsoW 1.8s ease-in-out infinite}
 .st.wait .ic{background:var(--amarelo);color:var(--carvao)}
-.tp{font-size:13px;font-weight:700;fill:var(--amarelo);text-anchor:middle;dominant-baseline:hanging;letter-spacing:.02em;
-  paint-order:stroke;stroke:var(--carvao);stroke-width:4px;stroke-linejoin:round}
-.tp .pt{font-size:9px}
+.tp{font-size:10.5px;font-weight:600;fill:var(--amarelo);text-anchor:middle;dominant-baseline:hanging;letter-spacing:.04em;
+  paint-order:stroke;stroke:var(--carvao);stroke-width:3px;stroke-linejoin:round}
+.tp .pt{font-size:6.5px;letter-spacing:-.5px}
+.tp.http .pt{font-size:7px;letter-spacing:0}
 .tp.http{fill:rgba(255,255,255,.6);font-weight:600;font-style:italic}
 .topic{position:absolute;transform:translate(-50%,-50%)}
 .topic span:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-right:6px;vertical-align:1px}
@@ -275,9 +302,9 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .lg-h{color:rgba(255,255,255,.6);border-color:rgba(255,255,255,.3)!important;border-style:dashed!important}
 .topic span{display:inline-block;font-size:11.5px;color:var(--amarelo);background:var(--carvao);border:1px solid rgba(229,194,80,.45);
   padding:1px 9px;border-radius:999px;white-space:nowrap}
-.branch{position:absolute;transform:translateY(-50%);display:flex;align-items:center;gap:8px;font-size:12px;color:rgba(255,255,255,.4);
+.branch{position:absolute;transform:translateY(-50%);display:flex;align-items:center;gap:8px;font-size:11.5px;color:rgba(255,255,255,.4);
   transition:all .3s;white-space:nowrap}
-.branch .bi{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;background:#3A4245;color:rgba(255,255,255,.45);transition:all .3s}
+.branch .bi{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#3A4245;color:rgba(255,255,255,.45);transition:all .3s}
 .branch .bi svg{width:15px;height:15px}
 .branch.on{color:#FFB48A}.branch.on .bi{background:var(--laranja);color:#fff}
 .pipe-info{display:flex;align-items:center;gap:16px;margin-top:10px;padding:16px 18px;border-radius:14px;background:var(--carvao-2);min-height:84px}
@@ -298,14 +325,33 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .ev i{width:8px;height:8px;border-radius:50%}
 .ev b{font-weight:700;color:#fff}
 .log .hint{color:rgba(255,255,255,.5)}
+.log h5{display:flex;align-items:center;gap:8px}
+.log h5:before{content:"";width:8px;height:8px;border-radius:50%;background:#6FD39A;box-shadow:0 0 0 4px rgba(111,211,154,.18);animation:pisca 1.6s infinite}
+#log{border-radius:12px;background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.06);padding:4px 6px}
+.ev2{display:grid;grid-template-columns:38px 1fr auto auto;gap:10px;align-items:center;padding:7px 8px;border-radius:9px;font-size:12.5px;color:rgba(255,255,255,.8);animation:entra .35s ease}
+.ev2+.ev2{margin-top:2px}
+.ev2.novo{background:rgba(255,255,255,.05)}
+/* o número identifica o envio; a cor diz a fase (receção, classificação, publicação, falha) */
+.nenv{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:800;color:rgba(255,255,255,.75);font-variant-numeric:tabular-nums}
+.nenv:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
+.ev2 b{color:#fff}
+.ev2 .fase{font-size:10.5px;font-weight:700;color:var(--c);opacity:.85}
+.ev2 time{color:rgba(255,255,255,.42);font-size:11.5px;font-variant-numeric:tabular-nums}
+.nenv-l{display:inline-block;font-size:11px;font-weight:800;color:rgba(255,255,255,.55);background:rgba(255,255,255,.08);border-radius:5px;padding:0 5px;margin-right:7px;vertical-align:1px}
 
 /* ---------------- indicadores */
-.kpis{display:grid;grid-template-columns:repeat(5,1fr);margin-top:20px;background:var(--carvao-2);border-radius:12px}
-.kpi{padding:22px 24px;border-left:1px solid rgba(255,255,255,.08)}
-.kpi:first-child{border-left:0}
-.kpi .n{font-size:40px;font-weight:800;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
-.kpi .l{display:flex;align-items:center;gap:8px;color:rgba(255,255,255,.65);font-size:13.5px;margin-top:10px}
-.kpi .l i{width:10px;height:10px;border-radius:2px}
+/* resumo: um anel por estado (enche até à parte do total; a pontuação até ao valor), sempre aceso */
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:20px}
+.kpi{display:flex;flex-direction:column;align-items:center;text-align:center;padding:18px 10px 16px;border-radius:16px;
+  background:#262B2D;border:1px solid rgba(255,255,255,.12)}
+.kpi .an{position:relative;width:84px;height:84px}
+.kpi .an svg{width:100%;height:100%;transform:rotate(-90deg)}
+.kpi .an .tr{fill:none;stroke:rgba(255,255,255,.08);stroke-width:6}
+.kpi .an .vl{fill:none;stroke:var(--c);stroke-width:6;stroke-linecap:round;stroke-dasharray:213.6;stroke-dashoffset:var(--off);
+  transition:stroke-dashoffset .8s}
+.kpi .an b{position:absolute;inset:0;display:grid;place-items:center;font-size:26px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:14px;font-weight:800;color:#fff;margin-top:12px}
+.kpi small{font-size:12px;color:rgba(255,255,255,.5);margin-top:2px}
 
 /* ---------------- lista */
 /* as 3 colunas sobem para cima da banda escura: os dois fundos ficam ligados */
@@ -407,6 +453,7 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .dh h3{margin:12px 0 10px;font-size:21px;font-weight:800;word-break:break-all}
 .dh .etiquetas{display:flex;flex-wrap:wrap;gap:6px}
 .dh .etiquetas span{font-size:12px;padding:3px 9px;border-radius:7px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.8)}
+.dh .etiquetas .id-env{font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
 .dh .etiquetas .fb{height:22px;font-size:11px;padding:0 7px;background:color-mix(in srgb,var(--c) 45%,transparent);color:#fff;box-shadow:none}
 .resumo{display:grid;grid-template-columns:auto 1fr;gap:20px;align-items:center;margin-top:18px;padding:16px;border-radius:14px;background:rgba(255,255,255,.05)}
 .resumo .ring,.resumo .ring svg{width:88px;height:88px}
@@ -416,6 +463,71 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .factos div{font-size:11.5px;color:rgba(255,255,255,.55);line-height:1.3}
 .factos b{display:block;font-size:13.5px;color:#fff;font-weight:700}
 .corpo-d{padding:16px;display:flex;flex-direction:column;gap:14px}
+/* separadores do relatório: Pontuação · Falhas · Histórico */
+.abas-d{position:sticky;top:0;z-index:2;display:flex;gap:4px;padding:10px 16px;background:var(--papel);border-bottom:1px solid var(--linha)}
+.abas-d button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;border:0;background:none;border-radius:10px;padding:10px 8px;
+  font:inherit;font-size:13.5px;font-weight:700;color:var(--cinza);cursor:pointer}
+.abas-d button:hover{background:#fff}
+.abas-d button[aria-selected=true]{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(0,0,0,.08),inset 0 -2px 0 var(--indigo)}
+.abas-d button i{font-style:normal;font-size:11.5px;font-weight:800;min-width:20px;padding:1px 6px;border-radius:999px;background:#E6EAEC;color:var(--cinza)}
+.abas-d button[aria-selected=true] i{background:var(--indigo);color:#fff}
+.painel-d[hidden]{display:none}
+/* explicação da pontuação */
+.passo-d{display:grid;grid-template-columns:28px 1fr;gap:12px}
+.passo-d>.nn{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--indigo-soft);color:var(--indigo);font-weight:900;font-size:13px}
+.passo-d h5{margin:3px 0 4px;font-size:14.5px;font-weight:800}
+.passo-d p.ex{margin:0 0 10px;color:var(--cinza);font-size:12.5px;line-height:1.45}
+.ndim{display:grid;grid-template-columns:96px 1fr 30px;gap:4px 12px;align-items:center;padding:7px 0;border-top:1px solid #EEF1F2;font-size:13px}
+.ndim:first-of-type{border-top:0}
+.ndim b{text-align:right;font-variant-numeric:tabular-nums}
+.ndim .porque{grid-column:2/4;font-size:11.5px;color:var(--cinza);margin-top:-2px}
+.ndim .porque em{font-style:normal;font-weight:700;color:var(--tinta)}
+.conta-d{background:#F3F5F6;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.6;color:var(--tinta);font-variant-numeric:tabular-nums}
+.conta-d b{font-size:14px}
+.motivo-selo{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--s) 10%,#fff);border:1px solid color-mix(in srgb,var(--s) 30%,#fff);
+  border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:12px}
+.motivo-selo .selo{flex:none}
+.regua{position:relative;margin:30px 0 6px}
+.regua .faixas-r{display:flex;height:14px;border-radius:7px;overflow:hidden}
+.regua .faixas-r span{display:block;height:100%}
+.regua .faixas-r span.cur{box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+.regua .marca{position:absolute;top:-26px;transform:translateX(-50%);background:var(--tinta);color:#fff;font-size:12px;font-weight:800;padding:2px 8px;border-radius:7px;white-space:nowrap}
+.regua .marca:after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:var(--tinta)}
+.regua .esc{display:flex;justify-content:space-between;font-size:10.5px;color:var(--cinza);margin-top:4px}
+.nota-d{font-size:11.5px;color:var(--cinza);margin:10px 0 0}
+/* falhas: resumo por gravidade */
+.chips-g{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chips-g span{font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px}
+.chips-g .ci{background:var(--fraco-soft);color:#B34200}.chips-g .ca{background:var(--amarelo-soft);color:#7A5E0A}.chips-g .cb{background:var(--rej);color:#fff}
+/* histórico: linha do tempo com o estado, a hora, o tempo de cada passo e o motivo */
+.hist-d{position:relative}
+.hist-d .hev{display:grid;grid-template-columns:36px 1fr;gap:12px;position:relative;padding-bottom:18px}
+.hist-d .hev:last-child{padding-bottom:0}
+.hist-d .hev:not(:last-child):before{content:"";position:absolute;left:17px;top:36px;bottom:0;width:2px;background:repeating-linear-gradient(var(--linha) 0 4px,transparent 4px 8px)}
+.hist-d .ic{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:#EEF1F2;color:#3A4246}
+.hist-d .ic svg{width:18px;height:18px}
+.hist-d .hev.ult .ic{background:var(--tinta);color:#fff}
+.hist-d .cab-ev{display:flex;align-items:baseline;gap:8px;padding-top:2px}
+.hist-d .cab-ev time{margin-left:auto}
+.hist-d .filtro{font-size:10.5px;font-weight:800;color:var(--cinza);border:1px solid var(--linha);border-radius:5px;padding:0 5px;line-height:1.5}
+.hist-d .cab-ev b{display:inline-block;font-size:14px;font-weight:800}
+.hist-d .cab-ev b::first-letter,.total-d b.mai::first-letter{text-transform:uppercase}
+.hist-d .cab-ev time{font-size:12px;color:var(--cinza);font-variant-numeric:tabular-nums;white-space:nowrap}
+.hist-d .mot{margin:3px 0 0;font-size:12.5px;color:#3A4246;line-height:1.45}
+.hist-d .mot::first-letter{text-transform:uppercase}
+.hist-d .hev.ult{padding-bottom:0}
+.hist-d .hev.ult:before{display:none}
+.ramo-d{position:relative;margin:-4px 0 18px 17px;padding:12px 12px 2px 26px;border-left:2px dashed var(--linha);border-radius:0 0 0 12px;
+  background:linear-gradient(90deg,#F6F8F8,transparent)}
+.ramo-d .ramo-cab{font-size:11.5px;color:var(--cinza);margin:0 0 10px}
+.ramo-d .ramo-cab b{color:#7A5E0A;background:var(--amarelo-soft);border-radius:5px;padding:0 5px}
+.ramo-d .hev{padding-bottom:12px}
+.ramo-d .hev:last-child{padding-bottom:8px}
+.ramo-d .hev:last-child:before{display:none}
+.hist-d .dur{display:inline-block;margin-top:6px;font-size:11px;font-weight:700;color:var(--cinza);background:#F0F2F3;border-radius:6px;padding:1px 7px}
+.total-d{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}
+.total-d div{background:#F3F5F6;border-radius:10px;padding:9px 11px;font-size:11.5px;color:var(--cinza)}
+.total-d b{display:block;font-size:15px;color:var(--tinta);font-weight:800}
 .dsec{background:#fff;border:1px solid var(--linha);border-radius:14px;padding:16px 18px}
 .dsec .hd2{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:12px}
 .dsec h4{font-size:15px;font-weight:800;margin:0}
@@ -456,9 +568,8 @@ footer .sep{width:1px;height:38px;background:rgba(255,255,255,.15)}
 footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
 
 @media (max-width:1100px){.tres{grid-template-columns:1fr}}
-@media (max-width:1150px){.hero{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}
-  .kpi:nth-child(4){border-left:0}.kpi:nth-child(n+4){border-top:1px solid rgba(255,255,255,.08)}}
-@media (max-width:700px){.wrap{padding:0 16px}.folha{padding:14px;border-radius:18px}.top{flex-wrap:wrap}.spacer{display:none}.cliente{order:3}.cliente span{display:none}.cliente img{height:46px}.brand h1{font-size:28px}.logo,.logo img{width:62px}.pipe-info{flex-wrap:wrap}.pipe-info .sub{margin-left:0;text-align:left;max-width:none}.portal{order:4}
+@media (max-width:1150px){.hero{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:700px){.wrap{padding:0 16px}.folha{padding:14px;border-radius:18px}.pipe-info{flex-wrap:wrap}.pipe-info .sub{margin-left:0;text-align:left;max-width:none}.portal{order:4}
   .linha .cab span{display:none}.kpis{grid-template-columns:repeat(2,1fr)}
   .kpi{border-left:0!important;border-top:1px solid rgba(255,255,255,.08)}.kpi:first-child,.kpi:nth-child(2){border-top:0}
   .row{grid-template-columns:40px 1fr auto}.tres{grid-template-columns:1fr}}
@@ -470,21 +581,15 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
 
 <header class="banda">
   <div class="wrap top">
-    <div class="logo"><img src="/imagens/map-q-simbolo-claro.svg" alt="Logótipo do MAP-Q"></div>
-    <div class="brand">
-      <h1>MAP-Q</h1>
-      <p>Qualidade dos dados de mobilidade do Minho Access Point</p>
+    <div class="marca">
+      <div class="logo"><img src="/imagens/map-q-simbolo-claro.svg" alt="Logótipo do MAP-Q"></div>
+      <div class="brand"><h1>MAP-Q</h1><p>Qualidade dos dados de mobilidade do Minho Access Point</p></div>
     </div>
-    <div class="spacer"></div>
-    <div class="portal" title="Simulador do Portal MAP (CKAN): desligue para mostrar o cenário de falha S3">
-      <span class="dot" id="pDot"></span>
-      <div class="lbl">Portal MAP (CKAN)<b id="pTxt">a ligar…</b></div>
-      <button class="switch" id="pSw" aria-label="Ligar ou desligar o Portal MAP"></button>
-    </div>
-    <div class="cliente" title="Cliente: Pentágono Urbano">
-      <span>Cliente</span>
-      <img src="/imagens/pentagono-urbano-horizontal.png" alt="Pentágono Urbano">
-    </div>
+    <nav class="nav" aria-label="Ecrãs do MAP-Q">
+      <a href="/" class="on" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Painel</a>
+      <a href="/regras"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>Regras de qualidade</a>
+    </nav>
+    <div class="cli" title="Cliente: Pentágono Urbano"><span>Cliente</span><img src="/imagens/pentagono-urbano-horizontal-claro.png" alt="Pentágono Urbano"></div>
   </div>
 
   <div class="wrap hero">
@@ -515,29 +620,46 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
 
     <!-- percurso do envio: os filtros como estações, os tópicos Kafka como a linha -->
     <section class="linha">
-      <div class="cab"><h2>O percurso do envio</h2><span class="legenda">Pipes and Filters: <i class="lg-k">tópico Kafka</i><i class="lg-h">pedido HTTP</i></span></div>
+      <div class="cab"><h2>O percurso do envio</h2>
+        <div class="portal" title="Simulador do Portal MAP (CKAN): desligue para mostrar o cenário de falha S3">
+          <span class="dot" id="pDot"></span>
+          <div class="lbl">Portal MAP (CKAN)<b id="pTxt">a ligar…</b></div>
+          <button class="switch" id="pSw" aria-label="Ligar ou desligar o Portal MAP"></button>
+        </div><span class="legenda">Pipes and Filters: <i class="lg-k">tópico Kafka</i><i class="lg-h">pedido HTTP</i></span></div>
       <!-- mapa: a estrada são os tópicos Kafka, as paragens são os filtros, o autocarro é o envio -->
       <div class="mapa" id="stations">
         <svg viewBox="0 40 1000 290" aria-hidden="true" id="track">
           <defs><linearGradient id="gFeito" gradientUnits="userSpaceOnUse" x1="100" y1="0" x2="900" y2="0">
-            <stop offset="0" stop-color="#4FA3FF"/><stop offset=".55" stop-color="#7B61FF"/><stop offset="1" stop-color="#C08BFF"/></linearGradient></defs>
-          <path class="desvio" d="M500 250 C500 335 525 362 590 362 L700 362"/>
+            <stop offset="0" stop-color="#4FA3FF"/><stop offset=".55" stop-color="#7B61FF"/><stop offset="1" stop-color="#C08BFF"/></linearGradient>
+            <linearGradient id="gLuz" x1="0" x2="1"><stop offset="0" stop-color="#FFE58A" stop-opacity=".55"/><stop offset="1" stop-color="#FFE58A" stop-opacity="0"/></linearGradient>
+            <pattern id="riscas" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="10" fill="#D9483B"/><rect x="5" width="5" height="10" fill="#fff"/></pattern></defs>
+          <!-- ramo das falhas (F6, F7): uma estrada mais estreita, que acende a laranja quando há falha -->
+          <path class="desvio-b" d="M500 250 C500 335 525 362 590 362 L700 362"/><path class="desvio" d="M500 250 C500 335 525 362 590 362 L700 362"/><path class="desvio-c" d="M500 250 C500 335 525 362 590 362 L700 362"/>
+          <!-- estrada: berma, asfalto e tracejado; o progresso acende as bermas -->
+          <path class="berma" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
           <path class="estrada" id="estrada" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
-          <path class="tracejado" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
           <path class="feito" id="fill" pathLength="100" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
+          <path class="asfalto" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
+          <path class="tracejado" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
+          <!-- quando o envio é rejeitado em F4, o resto da estrada fica escuro e cortado por uma barreira -->
+          <path class="corte" pathLength="100" stroke-dasharray="0 52 48 0" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
+          <g class="barreira" id="barreira"><rect x="-26" y="-6" width="52" height="12" rx="3" fill="url(#riscas)" stroke="#1F2324" stroke-width="2"/>
+            <rect x="-23" y="6" width="4" height="10" fill="#8A9396"/><rect x="19" y="6" width="4" height="10" fill="#8A9396"/></g>
           <!-- nomes dos pipes: escritos ao longo de uma linha paralela à estrada, por baixo dela -->
           <path id="guiaTopicos" fill="none" d="M100 279 C200 279 200 204 300 204 C400 204 400 279 500 279 C600 279 600 204 700 204 C800 204 800 279 900 279"/>
           <path id="guiaFalhas" fill="none" d="M560 380 L720 380"/>
-          <text class="tp"><textPath href="#guiaTopicos" startOffset="12.5%"><tspan class="pt">●</tspan> envios</textPath></text>
-          <text class="tp"><textPath href="#guiaTopicos" startOffset="37.5%"><tspan class="pt">●</tspan> validados</textPath></text>
-          <text class="tp"><textPath href="#guiaTopicos" startOffset="62.5%"><tspan class="pt">●</tspan> prontos-a-publicar</textPath></text>
+          <text class="tp"><textPath href="#guiaTopicos" startOffset="12.5%"><tspan class="pt">▮▮▮</tspan>&#8194;envios</textPath></text>
+          <text class="tp"><textPath href="#guiaTopicos" startOffset="37.5%"><tspan class="pt">▮▮▮</tspan>&#8194;validados</textPath></text>
+          <text class="tp"><textPath href="#guiaTopicos" startOffset="62.5%"><tspan class="pt">▮▮▮</tspan>&#8194;prontos-a-publicar</textPath></text>
           <text class="tp http"><textPath href="#guiaTopicos" startOffset="87.5%"><tspan class="pt">●</tspan> API do CKAN</textPath></text>
-          <text class="tp"><textPath href="#guiaFalhas" startOffset="50%"><tspan class="pt">●</tspan> falhas</textPath></text>
+          <text class="tp"><textPath href="#guiaFalhas" startOffset="50%"><tspan class="pt">▮▮▮</tspan>&#8194;falhas</textPath></text>
           <g class="paragens"><circle cx="100" cy="250" r="10"/><circle cx="300" cy="175" r="10"/><circle cx="500" cy="250" r="10"/><circle cx="700" cy="175" r="10"/><circle cx="900" cy="250" r="10"/></g>
           <g id="bus" class="bus" style="opacity:0"><g transform="scale(1.35) translate(0 -2)">
-            <rect x="-19" y="-11" width="38" height="22" rx="6"/>
+            <polygon class="luz" points="19,1 40,-6 40,14 19,7"/>
+            <rect class="corpo" x="-19" y="-11" width="38" height="22" rx="6"/>
             <rect class="vidro" x="-13" y="-7" width="8" height="6" rx="1.5"/><rect class="vidro" x="-3" y="-7" width="8" height="6" rx="1.5"/><rect class="vidro" x="7" y="-7" width="8" height="6" rx="1.5"/>
             <circle class="roda" cx="-10" cy="11" r="3.2"/><circle class="roda" cx="10" cy="11" r="3.2"/>
+            <circle class="farol" cx="17.5" cy="4" r="2.2"/><rect class="trasl" x="-19" y="1" width="2.4" height="5" rx="1"/>
           </g></g>
         </svg>
         <!-- cada troço tem o nome do pipe que liga as duas paragens, no meio do troço e à mesma distância da estrada -->
@@ -597,6 +719,7 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const ICON = {
+  sino:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 01-3.46 0"/></svg>',
   rececao:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>',
   validar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>',
   classif:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.48 12.89L17 22l-5-3-5 3 1.52-9.11"/></svg>',
@@ -672,15 +795,23 @@ function toast(txt,c="#7fd08f"){const t=document.createElement("div");t.classNam
   $("#toasts").appendChild(t);setTimeout(()=>t.remove(),4200); while($("#toasts").children.length>3)$("#toasts").firstChild.remove();}
 async function j(url,opt){const r=await fetch(url,opt);return r.json();}
 const eventos=[];
-function evento(html,c){eventos.unshift({t:new Date(),html,c}); eventos.length=Math.min(eventos.length,6); pintarLog();}
+// cada envio tem um número curto (#1, #2, …), pela ordem de chegada, para se ligar o mesmo envio nos acontecimentos,
+// na lista de envios recentes e no envio em acompanhamento
+const numeros=new Map(); let proxNumero=1;
+function numEnvio(id){if(!id)return "";if(!numeros.has(id))numeros.set(id,proxNumero++);return numeros.get(id);}
+const FASE={F1:["#7CB0DF","receção"],F4:["#E5C250","classificação"],F5:["#6FD39A","publicação"],F6:["#FF7A66","falha"]};
+function evento(html,c,id,fase){eventos.unshift({t:new Date(),html,c,id,fase}); eventos.length=Math.min(eventos.length,6); pintarLog();}
 function pintarLog(){
-  $("#log").innerHTML=eventos.length?eventos.map(e=>`<div class="ev"><time>${e.t.toLocaleTimeString("pt-PT")}</time><i style="background:${e.c}"></i><span>${e.html}</span></div>`).join("")
+  $("#log").innerHTML=eventos.length?eventos.map((e,i)=>{const [cf,nome]=FASE[e.fase]||[e.c,""], cor=e.c==="#FF7A66"?e.c:cf, n=numEnvio(e.id); // rejeições e recusas a vermelho
+    return `<div class="ev2${i===0?" novo":""}" style="--c:${cor}"><span class="nenv" title="Envio #${n}${e.id?" · id "+e.id:""}${nome?" · "+e.fase+" "+nome:""}">${n?"#"+n:"—"}</span>
+      <span class="tx">${e.html}</span><span class="fase">${e.fase||""}</span><time>${e.t.toLocaleTimeString("pt-PT")}</time></div>`;}).join("")
    :`<div class="hint">Cada passo do envio aparece aqui: receção, validação, classificação, publicação e avisos.</div>`;}
 
 /* ---------- estações do pipeline */
 const PARAGENS=[[100,250],[300,175],[500,250],[700,175],[900,250]]; // pontos da estrada no SVG (1000×330)
 function montarEstacoes(){
-  const el=$("#stations");
+  const el=$("#stations"), e=$("#estrada"), L=e.getTotalLength(), p=e.getPointAtLength(L*.56), q=e.getPointAtLength(L*.565);
+  $("#barreira").setAttribute("transform",`translate(${p.x} ${p.y}) rotate(${Math.atan2(q.y-p.y,q.x-p.x)*180/Math.PI+90})`);
   ESTACOES.forEach(([k,n,s],i)=>{const d=document.createElement("div");d.className="st";d.id="st"+i;
     d.style.left=PARAGENS[i][0]/10+"%"; d.style.top=(PARAGENS[i][1]-17-40)/290*100+"%";
     d.innerHTML=`<div class="placa"><div class="ic">${ICON[k]}</div><div><b>${n}</b><small>${s}</small></div></div><i class="poste"></i>`;el.appendChild(d);});
@@ -730,7 +861,7 @@ function infoPipeline(){
   if(!destaque)return;
   const fid=destaque.fonte||fonteDoDataset(destaque.dataset), [,fn,fc]=fonte(fid);
   $("#pFonte").innerHTML=sigla(fid); $("#pInfo").style.setProperty("--pc",fc);
-  $("#pNome").textContent=destaque.ficheiro;
+  $("#pNome").innerHTML=(destaque.id?`<span class="nenv-l" title="id ${esc(destaque.id)}">#${numEnvio(destaque.id)}</span>`:"")+esc(destaque.ficheiro);
   $("#pFonteNome").innerHTML=`<b>${esc(fn)}</b> · ${esc(destaque.dataset)}`;
   const extra=destaque.estado==="A_AGUARDAR_PUBLICACAO"?"O Portal MAP não responde; nova tentativa em breve":
     destaque.estado==="A_AGUARDAR_METADADOS"?"Versão publicada; falta escrever o selo nos metadados":
@@ -752,11 +883,12 @@ async function enviar(blob,nome,fonte){
       — o operador não fica à espera (DC2, RNF17).`;
     destaque={id:d.id,ficheiro:nome,fonte,dataset:d.dataset,estado:"EM_VALIDACAO"}; etapaVista=1; pintarPipeline(); infoPipeline();
     conhecidos.set(d.id,"EM_VALIDACAO");
-    evento(`<b>${esc(nome)}</b> recebido em ${(ms/1000).toLocaleString("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:2})} s → tópico <i>envios</i>`,"#7CB0DF");
+    numEnvio(d.id);
+    evento(`<b>${esc(nome)}</b> recebido em ${(ms/1000).toLocaleString("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:2})} s → tópico <i>envios</i>`,"#7CB0DF",d.id,"F1");
     carregar();
   } else {
     el.innerHTML=`<div class="t">${r.status}</div>${esc(d.erro||"Erro")}`;
-    evento(`<b>${esc(nome)}</b> recusado: ${esc(d.erro||r.status)}`,"#FF7A66");
+    evento(`<b>${esc(nome)}</b> recusado: ${esc(d.erro||r.status)}`,"#FF7A66",null,"F1");
   }
 }
 const ROTA={GTFS:"rota-gtfs",GeoJSON:"rota-geojson",CSV:"rota-csv",KML:"rota-kml"};
@@ -801,15 +933,16 @@ async function exemplo(nome,fonte){
 async function carregar(){
   try{
     const [lista,cat,avisos]=await Promise.all([j("/api/lista-envios"),j("/api/catalogo"),j("/api/avisos")]);
+    lista.slice().sort((a,b)=>String(a.recebidoEm).localeCompare(String(b.recebidoEm))).forEach(e=>numEnvio(e.id));
     // notificações de mudança de estado
     lista.forEach(e=>{const antes=conhecidos.get(e.id);
       if(antes&&antes!==e.estado){
         const nm=`<b>${esc(e.ficheiro)}</b>`;
-        if(e.estado==="PRONTO_A_PUBLICAR")evento(`${nm} validado e classificado: selo ${SELO[e.selo]||"—"}, ${e.pontuacao} pontos → tópico <i>prontos-a-publicar</i>`,"#E5C250");
-        if(e.estado==="PUBLICADO")evento(`${nm} publicado no Portal MAP`,"#6FD39A");
-        if(e.estado==="REJEITADO")evento(`${nm} rejeitado (falha bloqueante) → tópico <i>falhas</i> → aviso ao publicador`,"#FF7A66");
-        if(e.estado==="A_AGUARDAR_PUBLICACAO")evento(`${nm} a aguardar: o Portal MAP não respondeu, nova tentativa com espera crescente`,"#E5C250");
-        if(e.estado==="A_AGUARDAR_METADADOS")evento(`${nm} versão publicada, mas os metadados (selo) ainda não: nova tentativa com espera crescente`,"#E5C250");
+        if(e.estado==="PRONTO_A_PUBLICAR")evento(`${nm} validado e classificado: selo ${SELO[e.selo]||"—"}, ${e.pontuacao} pontos → tópico <i>prontos-a-publicar</i>`,"#E5C250",e.id,"F4");
+        if(e.estado==="PUBLICADO")evento(`${nm} publicado no Portal MAP`,"#6FD39A",e.id,"F5");
+        if(e.estado==="REJEITADO")evento(`${nm} rejeitado (falha bloqueante) → tópico <i>falhas</i> → aviso ao publicador`,"#FF7A66",e.id,"F4");
+        if(e.estado==="A_AGUARDAR_PUBLICACAO")evento(`${nm} a aguardar: o Portal MAP não respondeu, nova tentativa com espera crescente`,"#E5C250",e.id,"F5");
+        if(e.estado==="A_AGUARDAR_METADADOS")evento(`${nm} versão publicada, mas os metadados (selo) ainda não: nova tentativa com espera crescente`,"#E5C250",e.id,"F5");
         if(e.estado==="PUBLICADO")toast(`${e.ficheiro}: publicado com selo ${SELO[e.selo]||"—"} (${e.pontuacao})`, "#7fd08f");
         if(e.estado==="REJEITADO")toast(`${e.ficheiro}: rejeitado — falha bloqueante`, "#ff8a7a");
         if(e.estado==="A_AGUARDAR_PUBLICACAO")toast(`${e.ficheiro}: Portal MAP não responde, fica a aguardar`, "#f2c14e");
@@ -825,13 +958,16 @@ async function carregar(){
   }catch(err){$("#atual").textContent="sem ligação ao servidor";}
 }
 function pintarKpis(){
-  const n=k=>envios.filter(e=>e.estado===k).length;
+  const n=k=>envios.filter(e=>e.estado===k).length, tot=envios.length, pc=x=>tot?Math.round(x/tot*100):0;
   const pts=envios.filter(e=>e.pontuacao!=null&&!e.rejeitado).map(e=>e.pontuacao);
-  const media=pts.length?Math.round(pts.reduce((a,b)=>a+b,0)/pts.length):"—";
-  const K=[["Envios",envios.length,"#FFFFFF"],["Publicados",n("PUBLICADO"),"#2F7D55"],
-    ["Rejeitados",n("REJEITADO"),"#C0281D"],["A aguardar o portal",n("A_AGUARDAR_PUBLICACAO")+n("A_AGUARDAR_METADADOS"),"#E5C250"],
-    ["Pontuação média",media,"#A7A0F0"]];
-  $("#kpis").innerHTML=K.map(([l,v,c])=>`<div class="kpi"><div class="n">${v}</div><div class="l"><i style="background:${c}"></i>${l}</div></div>`).join("");
+  const media=pts.length?Math.round(pts.reduce((a,b)=>a+b,0)/pts.length):null;
+  const sm=media==null?null:media>=90?"BOM":media>=70?"ACEITAVEL":media>=40?"FRACO":"DESATUALIZADO";
+  const pub=n("PUBLICADO"),rej=n("REJEITADO"),agu=n("A_AGUARDAR_PUBLICACAO")+n("A_AGUARDAR_METADADOS");
+  const K=[["Envios",tot,"#7CB0DF",tot?100:0,"recebidos"],["Publicados",pub,"#2F9E68",pc(pub),pc(pub)+" % dos envios"],
+    ["Rejeitados",rej,"#D9483B",pc(rej),"falha bloqueante"],["A aguardar o portal",agu,"#E5C250",pc(agu),"nova tentativa"],
+    ["Pontuação média",media??"—",CORSELO[sm]||"#A7A0F0",media||0,sm?"faixa "+SELO[sm]:"ainda sem envios"]];
+  $("#kpis").innerHTML=K.map(([l,v,c,w,sub])=>`<div class="kpi" style="--c:${c};--off:${(213.6*(1-w/100)).toFixed(1)}"><div class="an"><svg viewBox="0 0 80 80">
+    <circle cx="40" cy="40" r="34" class="tr"/><circle cx="40" cy="40" r="34" class="vl"/></svg><b>${v}</b></div><span class="l">${l}</span><small>${sub}</small></div>`).join("");
 }
 function pintarLista(novos){
   if(!envios.length){$("#rows").innerHTML=`<div class="vazio">${ICON.caixa}<p>Ainda não há envios.<br>Use um dos exemplos à esquerda.</p></div>`;return;}
@@ -844,7 +980,7 @@ function pintarLista(novos){
     const fid=e.fonte||fonteDoDataset(e.dataset), [,fnome,fcor]=fonte(fid);
     return `<div class="row${novos.has(e.id)?" novo":""}" data-id="${e.id}">
     ${sigla(fid)}
-    <div style="min-width:0"><div class="nm">${esc(e.ficheiro)}</div>
+    <div style="min-width:0"><div class="nm"><span class="nenv-l" title="id ${esc(e.id)}">#${numEnvio(e.id)}</span>${esc(e.ficheiro)}</div>
       <div class="meta"><span class="fn" style="--c:${fcor}">${esc(fnome)}</span> · ${e.formato==="GEOJSON"?"GeoJSON":esc(e.formato)} · ${ha(e.recebidoEm)}</div>
       <div class="estado e-${e.estado}"><span class="ei">${ic}</span>${ESTADO[e.estado]||e.estado}${e.estado==="PUBLICADO"||e.estado==="EM_VALIDACAO"?"":`<small>· ${sub}</small>`}</div></div>
     <div class="sel">${s?`<span class="selo-l" style="--s:${c}">${rej?"Rejeitado":SELO[s]}${rej?"":`<b>${e.pontuacao??"—"}</b>`}</span>`:`<span class="selo-l vazio-s">a avaliar</span>`}<small>${rej?"falha bloqueante":nf}</small></div>
@@ -885,6 +1021,101 @@ function pintarAvisos(av){
 }
 
 /* ---------- detalhe (UC6.1) */
+// explica de onde vem a pontuação: nota de cada dimensão, média ponderada (RN11) e posição na faixa do selo
+function explicarPontuacao(c,dims,falhas,NOMES,selo,cs){
+  if(c.rejeitado)return `<section class="dsec"><div class="motivo-selo" style="--s:var(--rej)"><span class="selo s-REJEITADO">Rejeitado</span>
+    <span>Há pelo menos uma falha <b>bloqueante</b>: o envio é rejeitado, não recebe selo nem pontuação e a versão anterior continua publicada (RN05).</span></div>
+    <p class="nota-d" style="margin:0">Veja no separador Falhas o que tem de ser corrigido.</p></section>`;
+  if(c.pontuacao==null)return `<section class="dsec"><p class="nota-d" style="margin:0">Este envio ainda está a ser avaliado.</p></section>`;
+  const R=c.regras||{pesos:{},penalizacaoImportante:25,penalizacaoAviso:5,minimoBom:90,minimoAceitavel:70,minimoFraco:40,minimoDesatualizado:20,diasRegularidade:30,intervalosRegularidade:6};
+  const ks=Object.keys(NOMES), peso=k=>+(R.pesos?.[k]??(100/6)), sp=ks.reduce((a,k)=>a+peso(k),0)||1;
+  const iguais=ks.every(k=>Math.abs(peso(k)-peso(ks[0]))<0.05);
+  const regras=(k,g)=>new Set(falhas.filter(f=>f.dimensao===k&&f.gravidade===g).map(f=>f.regra)).size;
+  const expirado=falhas.some(f=>f.regra==="A01");
+  const fmt=n=>n.toLocaleString("pt-PT",{maximumFractionDigits:1});
+  const porque=k=>{
+    if(k==="regularidade")return dims[k]===100?"envios dentro do prazo (ou primeiro envio)":
+      `<em>${dims[k]} %</em> dos últimos ${R.intervalosRegularidade} intervalos entre envios dentro dos ${R.diasRegularidade} dias (RN08)`;
+    if(k==="atualidade"&&expirado)return "os dados já expiraram: a atualidade fica a <em>0</em> (RN01)";
+    const i=regras(k,"importante"), a=regras(k,"aviso");
+    if(!i&&!a)return "sem falhas";
+    return `100${i?` − <em>${R.penalizacaoImportante} × ${i}</em> ${i===1?"regra importante":"regras importantes"}`:""}${a?` − <em>${R.penalizacaoAviso} × ${a}</em> ${a===1?"aviso":"avisos"}`:""}`+
+      (100-i*R.penalizacaoImportante-a*R.penalizacaoAviso<0?" (mínimo 0)":"");
+  };
+  const media=ks.reduce((a,k)=>a+(dims[k]??0)*peso(k),0)/sp;
+  const fx={BOM:[R.minimoBom,100],ACEITAVEL:[R.minimoAceitavel,R.minimoBom-1],FRACO:[R.minimoFraco,R.minimoAceitavel-1],DESATUALIZADO:[R.minimoDesatualizado,R.minimoFraco-1]};
+  const [lo,hi]=fx[selo]||[0,100];
+  const MOT={BOM:["RN02","não há falhas"],ACEITAVEL:["RN03","só há avisos"],FRACO:["RN04","há pelo menos uma falha Importante"],DESATUALIZADO:["RN01","os dados já expiraram"]};
+  const CS={DESATUALIZADO:"var(--desat)",FRACO:"var(--fraco)",ACEITAVEL:"var(--aceit)",BOM:"var(--bom)"};
+  const seg=[["",R.minimoDesatualizado,"#D5DBDE"]].concat(["DESATUALIZADO","FRACO","ACEITAVEL","BOM"].map(sl=>[sl,fx[sl][1]-fx[sl][0]+1,CS[sl]]));
+  return `
+   <section class="dsec"><div class="passo-d"><span class="nn">1</span><div>
+     <h5>Nota de cada dimensão</h5>
+     <p class="ex">Cada dimensão começa em 100 e perde ${R.penalizacaoImportante} pontos por cada regra Importante e ${R.penalizacaoAviso} por cada Aviso
+       (uma regra que falha várias vezes conta uma vez).</p>
+     ${ks.map(k=>{const v=dims[k];return `<div class="ndim"><span>${NOMES[k]}</span><div class="bar"><i data-w="${v??0}" style="background:${cor(v??0)}"></i></div><b>${v??"—"}</b>
+       <span class="porque">${porque(k)}${iguais?"":` · peso ${fmt(peso(k))} %`}</span></div>`;}).join("")}
+   </div></div></section>
+   <section class="dsec"><div class="passo-d"><span class="nn">2</span><div>
+     <h5>Média ponderada das seis dimensões (RN11)</h5>
+     <p class="ex">${iguais?"Todas as dimensões têm o mesmo peso, por isso é a média simples.":"Cada nota conta conforme o peso da sua dimensão."}</p>
+     <div class="conta-d">${iguais?`(${ks.map(k=>dims[k]??0).join(" + ")}) ÷ 6`:ks.map(k=>`${dims[k]??0} × ${fmt(peso(k))} %`).join(" + ")} = <b>${fmt(media)}</b></div>
+   </div></div></section>
+   <section class="dsec"><div class="passo-d"><span class="nn">3</span><div>
+     <h5>Selo e posição na faixa</h5>
+     <div class="motivo-selo" style="--s:${cs}"><span class="selo s-${selo}">${SELO[selo]}</span><span>${MOT[selo][1]} (${MOT[selo][0]}). O selo vem das falhas, não da pontuação.</span></div>
+     <p class="ex">A média coloca o dataset dentro da faixa do seu selo, de ${lo} a ${hi} pontos: média 100 fica no topo, média 0 no fundo.</p>
+     <div class="regua"><span class="marca" style="left:${c.pontuacao}%">${c.pontuacao}</span>
+       <div class="faixas-r">${seg.map(([sl,w,col])=>`<span class="${sl===selo?"cur":""}" style="flex:0 0 ${w}%;background:${col};opacity:${sl===selo?1:.35}" title="${SELO[sl]||"sem selo"}"></span>`).join("")}</div>
+       <div class="esc"><span>0</span><span>50</span><span>100</span></div></div>
+     <div class="conta-d">${lo} + ${fmt(media)} ÷ 100 × ${hi-lo} = <b>${c.pontuacao} pontos</b></div>
+     <p class="nota-d">Calculado com a versão ${esc(c.versaoRegras||"—")} das regras de qualidade.</p>
+   </div></div></section>`;
+}
+// histórico do envio: o percurso pelos filtros (o que cada um registou) e as mudanças de estado, por ordem de tempo
+function passosDoEnvio(d){
+  const p=d.percurso||[]; if(!p.length)return (d.historico||[]).map(h=>({em:h.em,t:h.estado,f:"",m:h.motivo||"",ic:ICON.relogio}));
+  const ALERTA={ENVIO_REJEITADO:"envio rejeitado",SELO_FRACO:"selo Fraco",SELO_DESATUALIZADO:"selo Desatualizado",VALIDADE_A_EXPIRAR:"validade a terminar"};
+  const out=[]; let aviso=null;
+  p.forEach(e=>{
+    if(e.tipo==="RECEBIDO")out.push({em:e.em,t:"Recebido",f:"F1",ic:ICON.rececao,
+      m:`Ficheiro de ${(+e.a/1024).toLocaleString("pt-PT",{maximumFractionDigits:1})} KB guardado e posto no tópico envios`});
+    else if(e.tipo==="VALIDADO")out.push({em:e.em,t:"Validado",f:"F3",ic:ICON.validar,
+      m:`${+e.a?`${e.a} ${+e.a===1?"falha":"falhas"}`:"Sem falhas"} nas cinco dimensões, com as regras ${esc(e.b)}`});
+    else if(e.tipo==="CLASSIFICADO")out.push({em:e.em,t:"Classificado",f:"F4",ic:ICON.classif,
+      m:e.x==="rejeitado"?"Falha bloqueante: sem selo nem pontuação (RN05)":`Selo ${SELO[e.a]||e.a}, ${e.b} pontos, ${e.x==="nap"?"indicado":"sem indicação"} para o NAP`});
+    else if(e.tipo==="ALERTA")out.push({em:e.em,t:"Alerta aberto",f:"F6",ramo:1,ic:ICON.sino,m:`Alerta de ${ALERTA[e.a]||esc(e.a)} para o publicador`});
+    else if(e.tipo==="AVISO"){ // o email e a caixa de avisos do mesmo alerta são um só passo
+      if(!aviso){aviso={em:e.em,t:"Aviso ao publicador",f:"F7",ramo:1,ic:ICON.enviar,canais:[]};out.push(aviso);}
+      aviso.canais.push(e.a==="email"?`email para ${esc(e.b)}`:"caixa de avisos da fonte");
+      aviso.m=aviso.canais.join(" e ");}
+    else if(e.tipo==="ESTADO")out.push({em:e.em,t:e.estado,f:/publica|metadados/.test(e.estado)?"F5":"",
+      ic:e.estado==="publicado"?ICON.publicar:e.estado==="rejeitado"?ICON.x:ICON.relogio,m:esc(e.b||"")});
+  });
+  return out;
+}
+function historicoEnvio(d){
+  const todos=passosDoEnvio(d); if(!todos.length)return `<section class="dsec"><p class="nota-d" style="margin:0">Ainda sem passos registados.</p></section>`;
+  const t=x=>new Date(x).getTime(), hora=x=>new Date(x).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",second:"2-digit"}),
+    seg=ms=>ms<1000?`${ms} ms`:ms<60000?`${(ms/1000).toLocaleString("pt-PT",{maximumFractionDigits:1})} s`:`${Math.round(ms/60000)} min`;
+  // dois ramos, como no percurso: a linha principal (F1, F3, F4, F5) e, a partir da classificação, o ramo das
+  // falhas (F6, F7), que corre em paralelo com a publicação
+  const linha=todos.filter(e=>!e.ramo), ramo=todos.filter(e=>e.ramo);
+  const iClass=linha.findIndex(e=>e.f==="F4");
+  const passo=(e,ant,ultimo)=>`<div class="hev${ultimo?" ult":""}"><span class="ic">${e.ic}</span><div>
+      <div class="cab-ev"><b>${esc(e.t)}</b>${e.f?`<span class="filtro">${e.f}</span>`:""}<time>${hora(e.em)}</time></div>
+      ${e.m?`<p class="mot">${e.m}</p>`:""}
+      ${ant?`<span class="dur">+ ${seg(Math.max(0,t(e.em)-t(ant.em)))}</span>`:""}</div></div>`;
+  const blocoRamo=ramo.length&&iClass>=0?`<div class="ramo-d"><div class="ramo-cab">Em paralelo com a publicação · tópico <b>falhas</b></div>
+      ${ramo.map((e,i)=>passo(e,i?ramo[i-1]:linha[iClass],false)).join("")}</div>`:"";
+  const fim=Math.max(...todos.map(e=>t(e.em)));
+  return `<section class="dsec">
+    <div class="total-d"><div>Recebido<b>${hora(todos[0].em)}</b></div>
+      <div>Estado atual<b class="mai">${esc(d.estado)}</b></div><div>Tempo total<b>${seg(fim-t(todos[0].em))}</b></div></div>
+    <div class="hist-d">${linha.map((e,i)=>passo(e,i?linha[i-1]:null,i===linha.length-1)+(i===iClass?blocoRamo:"")).join("")}
+      ${iClass<0?ramo.map((e,i)=>passo(e,i?ramo[i-1]:null,false)).join(""):""}</div>
+  </section>`;
+}
 async function abrir(id){
   const d=await j("/api/envios/"+id); const c=d.classificacao||{};
   const rej=c.rejeitado; const selo=rej?"REJEITADO":(c.selo||"NONE");
@@ -899,7 +1130,7 @@ async function abrir(id){
      <div class="topo-d"><span class="estado-d" style="--ec:${ec[chaveEstado]||"#7CB0DF"}">${esc(d.estado)}</span>
        <button class="x" onclick="fechar()" aria-label="Fechar">×</button></div>
      <h3>${esc(d.ficheiro)}</h3>
-     <div class="etiquetas">${sigla(fid,1)}<span>${esc(fonte(fid)[1])}</span><span>${esc(d.dataset)}</span>
+     <div class="etiquetas"><span class="id-env" title="Identificador do envio: ${esc(d.id)}">Envio #${numEnvio(d.id)} · ${esc(String(d.id||"").slice(0,8))}…</span>${sigla(fid,1)}<span>${esc(fonte(fid)[1])}</span><span>${esc(d.dataset)}</span>
        <span>${d.formato==="GEOJSON"?"GeoJSON":esc(d.formato)}</span><span>${(d.tamanho/1024).toLocaleString("pt-PT",{maximumFractionDigits:1})} KB</span></div>
      <div class="resumo">${anel(rej?0:(c.pontuacao??null),true,c.pontuacao==null&&!rej?null:cs)}
        <div><span class="selo s-${selo}">${rej?"Rejeitado":(SELO[c.selo]||"a avaliar")}</span>
@@ -910,20 +1141,27 @@ async function abrir(id){
          </div></div>
      </div>
    </div>
-   <div class="corpo-d">
-     <section class="dsec"><div class="hd2"><h4>Pontuação por dimensão</h4><span>de 0 a 100</span></div>
-       ${Object.keys(NOMES).map(k=>{const v=dims[k];return `<div class="dim"><span>${NOMES[k]}</span><div class="bar"><i data-w="${v??0}" style="background:${cor(v??0)}"></i></div><b>${v??"—"}</b></div>`;}).join("")}
-     </section>
+   <div class="abas-d" role="tablist">
+     <button role="tab" aria-selected="true" data-p="pont">Pontuação</button>
+     <button role="tab" aria-selected="false" data-p="falhas">Falhas <i>${nf}</i></button>
+     <button role="tab" aria-selected="false" data-p="hist">Histórico <i>${passosDoEnvio(d).length}</i></button>
+   </div>
+   <div class="corpo-d painel-d" data-p="pont">${explicarPontuacao(c,dims,d.falhas||[],NOMES,selo,cs)}</div>
+   <div class="corpo-d painel-d" data-p="falhas" hidden>
      <section class="dsec"><div class="hd2"><h4>Falhas encontradas</h4><span>${nf} ${nf===1?"falha":"falhas"}</span></div>
+       ${nf?`<div class="chips-g">${[["bloqueante","cb","bloqueante","bloqueantes"],["importante","ci","importante","importantes"],["aviso","ca","aviso","avisos"]]
+           .map(([g,cl,u,pl])=>{const n=d.falhas.filter(f=>f.gravidade===g).length;return n?`<span class="${cl}">${n} ${n===1?u:pl}</span>`:"";}).join("")}</div>`:""}
        ${nf?Object.entries(grupos).map(([k,fs])=>`<div class="gdim"><span>${NOMES[k]||k}</span><span>${fs.length}</span></div>`+
          fs.map(f=>`<div class="falha g-${f.gravidade}"><div class="cod">${esc(f.regra)}</div><div>${esc(f.mensagem)}
          <small>${esc(f.gravidade)}${f.ficheiro?` · ${esc(f.ficheiro)}`:""}${f.linha?`, linha ${f.linha}`:""}</small></div></div>`).join("")).join("")
          :`<div class="ok">${ICON.ok} Nenhuma falha: o ficheiro cumpre todas as regras.</div>`}
      </section>
-     <section class="dsec"><div class="hd2"><h4>Histórico do envio</h4><span>${d.historico.length} ${d.historico.length===1?"passo":"passos"}</span></div>
-       <div class="tl">${d.historico.map(h=>`<div class="p"><b>${esc(h.estado)}</b><small>${new Date(h.em).toLocaleTimeString("pt-PT",{hour:"2-digit",minute:"2-digit",second:"2-digit"})} · ${esc(h.motivo||"")}</small></div>`).join("")}</div>
-     </section>
-   </div>`;
+   </div>
+   <div class="corpo-d painel-d" data-p="hist" hidden>${historicoEnvio(d)}</div>`;
+  $("#drawer").querySelectorAll(".abas-d button").forEach(bt=>bt.onclick=()=>{
+    $("#drawer").querySelectorAll(".abas-d button").forEach(x=>x.setAttribute("aria-selected",x===bt));
+    $("#drawer").querySelectorAll(".painel-d").forEach(p=>p.hidden=p.dataset.p!==bt.dataset.p);
+    if(bt.dataset.p==="pont")setTimeout(()=>document.querySelectorAll("#drawer .bar i").forEach(i=>i.style.width=i.dataset.w+"%"),30);});
   $("#veu").classList.add("on"); $("#drawer").classList.add("on");
   setTimeout(()=>document.querySelectorAll(".bar i").forEach(i=>i.style.width=i.dataset.w+"%"),60);
 }
@@ -934,9 +1172,9 @@ $("#veu").onclick=fechar; document.addEventListener("keydown",e=>{if(e.key==="Es
 async function portal(){
   try{const p=await j("/api/demo/portal"); portalOn=p.disponivel;
     $("#pDot").classList.toggle("off",!portalOn); $("#pSw").classList.toggle("off",!portalOn);
-    // cada envio publicado são dois pedidos ao CKAN (a versão e os metadados): contam-se só as versões
-    const versoes=p.publicados.filter(x=>x.acao==="nova versão").length;
-    $("#pTxt").textContent=portalOn?`online · ${versoes} ${versoes===1?"versão publicada":"versões publicadas"}`:"em baixo (simulado)";
+        // envios publicados, segundo o MAP-Q (a base de dados sobrevive aos reinícios; o simulador guarda só em memória)
+    const n=p.publicadosMapq??p.publicados.filter(x=>x.acao==="nova versão").length;
+    $("#pTxt").textContent=portalOn?`online · ${n} ${n===1?"envio publicado":"envios publicados"}`:"em baixo (simulado)";
   }catch(e){$("#pTxt").textContent="indisponível";}
 }
 $("#pSw").onclick=async()=>{await fetch("/api/demo/portal/disponivel?valor="+(!portalOn),{method:"POST"});

@@ -201,6 +201,61 @@ refinamento a explicar no relatório do M3.
 - *Na página*: cada fonte aparece com o seu logótipo real (`web/imagens/fonte-<id>.png`), e o "Selo atual por
   dataset" passou a estar agrupado por fonte, com um anel com a pontuação, o selo e a indicação NAP de cada dataset.
 
+**3.10 A pontuação fica na faixa do selo (revisão da RN11).**
+- *Antes*: a pontuação era só a média ponderada das seis dimensões. Como o selo segue a pior falha (RN01 a RN04),
+  a pontuação podia contradizer o selo: a Rede Guimabus, só sem licença, tinha 96 pontos e selo Fraco, enquanto
+  um ficheiro só com avisos podia ter 90 e selo Aceitável.
+- *Agora*: o selo continua a ser decidido pelas RN01 a RN05, como no M1. Cada selo tem uma faixa de pontos sem
+  sobreposições (por omissão Bom 90–100, Aceitável 70–89, Fraco 40–69, Desatualizado 20–39), e a média ponderada
+  da RN11 coloca o dataset dentro da faixa do seu selo: pontuação = mínimo + média ÷ 100 × largura. A Guimabus
+  passa a ter 68 e o ficheiro só com avisos 87.
+- *Porquê*: um selo melhor tem sempre mais pontos do que um pior, e dentro do mesmo selo a pontuação continua a
+  separar os datasets melhores dos piores. Fica alinhado com o UC11.3, que já pede critérios do selo coerentes.
+- *Proposta de nova redação da RN11*: "A pontuação de qualidade (0 a 100) é obtida a partir da média ponderada das
+  seis dimensões (...), que coloca o dataset dentro da faixa de pontos do seu selo. Por omissão, todas as
+  dimensões têm o mesmo peso e as faixas são Bom 90–100, Aceitável 70–89, Fraco 40–69 e Desatualizado 20–39; os
+  pesos e as faixas são configuráveis pelo Gestor do Pentágono (UC11.3)."
+- *Onde*: `ClassificadorQualidade.java`, `RegrasQualidade.java`, `db/schema.sql` (colunas das faixas).
+
+**3.11 A regularidade de envio passa a usar o histórico de envios.**
+- *Antes*: só olhava para o intervalo entre este envio e o anterior (100 até 30 dias, menos 25 por cada 30 dias
+  de atraso). Um único atraso deixava a regularidade em baixo, mesmo que todos os outros envios tivessem chegado
+  a tempo.
+- *Agora*: é a percentagem dos últimos 6 intervalos entre envios do dataset que ficaram dentro dos 30 dias da
+  RN08 (primeiro envio: 100; 5 de 6 a tempo: 83). Continua a ser a sexta dimensão da RN11 e não mexe no selo,
+  como no M1 (RN11, glossário, UC2.6.1 passo 3).
+- *Porquê*: o UC2.6.1 diz que a regularidade é "obtida a partir do histórico de envios do dataset". A perda de
+  pontos de dia para dia, sem envios novos, é do UC4.1 (tarefas periódicas, fora do C1).
+- *Onde*: `ClassificadorQualidade.notaRegularidade`, `BaseDados.intervalosAteEnvio`.
+
+**3.12 Ecrã de configuração das regras (UC11.2 e UC11.3).**
+- *Antes*: as regras só se mudavam diretamente na base de dados.
+- *Agora*: o ecrã **Regras de qualidade** (`/regras`, botão no cabeçalho do painel) explica o cálculo e deixa
+  mudar os pesos das seis dimensões (RN11), os pontos perdidos por falha Importante e por Aviso, as faixas de cada
+  selo e os prazos (RN08, RN10 e o número de envios da regularidade). Ao mudar um valor, mostra o efeito num
+  exemplo e na pontuação atual de cada dataset (UC11.3, passo 3), e recusa valores incoerentes, por exemplo
+  pesos que não somam 100 % ou faixas sobrepostas (UC11.3, fluxo 3a). Só guarda com a chave do Gestor do
+  Pentágono (tabela `gestores`, RFT01 e RFT02); cada alteração é uma versão nova, registada com o nome e o motivo
+  (RFT03), que só vale para os envios seguintes (RFT04). O histórico de versões fica visível no ecrã.
+- *O que fica fixo*: a gravidade de cada regra de validação e a ordem dos selos (RN01 a RN05). As regras por tipo
+  de dataset e os campos obrigatórios (UC11.1) e os critérios do tempo real (RN13) ficam de fora, com o resto do UC3.
+- *Onde*: `web/RotasRegras.java`, `web/regras.html`, `BaseDados` (versões das regras e gestores).
+
+**3.13 Ativar ou desativar uma regra de validação (UC11.4).**
+- *Antes*: todas as regras de validação eram sempre verificadas.
+- *Agora*: o ecrã de regras tem um primeiro passo, **Regras verificadas**, com as 63 regras por formato (GTFS,
+  GeoJSON, CSV, KML), agrupadas por dimensão, com a gravidade e o número de datasets onde cada uma encontrou falhas
+  no último envio. O Gestor do Pentágono desliga ou volta a ligar cada regra; a escolha entra na versão das regras
+  (coluna `regras_desligadas`), com o mesmo registo e as mesmas regras de guardar do 3.12, e só vale para os envios
+  seguintes (RFT04). A validação (F3) deixa de registar as falhas das regras desligadas, por isso o selo e a
+  pontuação podem melhorar; o ecrã mostra antes de guardar que datasets mudariam de selo.
+- *Fluxo 2a*: as regras obrigatórias têm cadeado e o servidor recusa desligá-las (422): as Bloqueantes, exigidas
+  pelo standard do formato, e as que vêm de regras de negócio do M1 (A01 da RN01, A02 da RN10, F06 da RN07).
+- *Simplificação*: o M1 fala na "lista de regras de um tipo de dataset"; aqui a lista é por formato, porque há um só
+  conjunto de regras ativo para todos os tipos (ver "O que continua fora").
+- *Onde*: `avaliacao/CatalogoRegras.java` (a lista das regras), `RegrasQualidade.verifica`/`soLigadas`,
+  `RotasValidacao.acrescentar`, `web/RotasRegras.java` (catálogo e simulação), `web/regras.html`.
+
 ## 4. Outros
 
 - **Docker**: os nós deixaram de partilhar o nome de imagem `mapq:m3`, que fazia o `docker compose up --build`

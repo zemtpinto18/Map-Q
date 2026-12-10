@@ -13,7 +13,9 @@ public final class NoWeb {
 
     public static void main(String[] args) throws Exception {
         Main main = Arranque.preparar("web", true);
-        main.configure().addRoutesBuilder(new RotasWeb(BaseDados.daConfiguracao()));
+        BaseDados bd = BaseDados.daConfiguracao();
+        main.configure().addRoutesBuilder(new RotasWeb(bd));
+        main.configure().addRoutesBuilder(new RotasRegras(bd)); // UC11.0 Configurar regras de qualidade
         main.run(args);
     }
 }

@@ -34,14 +34,18 @@ CREATE TABLE transicoes (
     motivo    TEXT
 );
 
--- {UC11.1.d} Regras de qualidade (valores por omissão; versões novas criadas pelo UC11.x).
+-- {UC11.1.d} Regras de qualidade (valores por omissão; versões novas criadas pelo Gestor do Pentágono no
+-- ecrã de configuração, UC11.2 e UC11.3). Nunca se alteram: cada mudança é uma versão nova (RFT04).
 -- O selo segue as RN01 a RN05 e não depende destes valores; eles servem a pontuação (RN11) e os prazos.
 CREATE TABLE regras_qualidade (
     versao                    TEXT PRIMARY KEY,
     ativa                     BOOLEAN NOT NULL,
     criada_em                 TIMESTAMPTZ NOT NULL DEFAULT now(),
+    criada_por                TEXT,              -- RFT03: quem criou a versão (nulo: valores por omissão)
+    descricao                 TEXT,              -- motivo da mudança
     dias_aviso_expiracao      INT NOT NULL,      -- RN10
     dias_regularidade         INT NOT NULL,      -- RN08
+    intervalos_regularidade   INT NOT NULL,      -- quantos intervalos entre envios entram na regularidade
     penalizacao_importante    INT NOT NULL,
     penalizacao_aviso         INT NOT NULL,
     peso_completude           NUMERIC NOT NULL,  -- RN11: seis dimensões
@@ -50,7 +54,19 @@ CREATE TABLE regras_qualidade (
     peso_consistencia         NUMERIC NOT NULL,
     peso_conformidade         NUMERIC NOT NULL,
     peso_regularidade         NUMERIC NOT NULL,
-    max_ocorrencias_por_regra INT NOT NULL
+    minimo_bom                INT NOT NULL,      -- faixas de pontos de cada selo (RN11 revista no M3)
+    minimo_aceitavel          INT NOT NULL,
+    minimo_fraco              INT NOT NULL,
+    minimo_desatualizado      INT NOT NULL,
+    max_ocorrencias_por_regra INT NOT NULL,
+    regras_desligadas         TEXT NOT NULL DEFAULT ''  -- UC11.4: códigos das regras desligadas, separados por vírgulas
+);
+
+-- {UC11.0} gestores do Pentágono com perfil de configuração (RFT01, RFT02); a chave guarda-se como resumo SHA-256
+CREATE TABLE gestores (
+    id            TEXT PRIMARY KEY,
+    nome          TEXT NOT NULL,
+    chave_sha256  TEXT NOT NULL
 );
 
 -- {UC2.1.d} Resultados de qualidade: só se acrescentam linhas, nunca se alteram (DC8)
@@ -79,7 +95,8 @@ CREATE TABLE classificacoes (
     envio_id       TEXT PRIMARY KEY REFERENCES envios(id),
     versao_regras  TEXT NOT NULL,
     bloqueante     BOOLEAN NOT NULL,
-    pontuacao      INT NOT NULL,
+    pontuacao      INT NOT NULL,                   -- dentro da faixa do selo (RN11)
+    media          INT,                            -- média ponderada das seis dimensões
     selo           TEXT,
     indicacao_nap  BOOLEAN NOT NULL DEFAULT FALSE,  -- RN06
     completude     INT, valores INT, atualidade INT, consistencia INT, conformidade INT, regularidade INT,
@@ -164,7 +181,11 @@ CREATE TABLE tentativas_recusadas (
 
 -- ------------------------------------------------------------------ dados de demonstração
 INSERT INTO regras_qualidade VALUES
-    ('2026.2', TRUE, now(), 7, 30, 25, 5, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 50);
+    ('2026.3', TRUE, now(), NULL, 'Valores por omissão do M1 (RN08, RN10, RN11) e faixas do M3', 7, 30, 6, 25, 5,
+     1.0/6, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 1.0/6, 90, 70, 40, 20, 50, '');
+
+INSERT INTO gestores (id, nome, chave_sha256) VALUES
+    ('pentagono', 'Gestor do Pentágono Urbano', encode(sha256('demo-gestor'::bytea), 'hex'));
 
 -- as chaves são guardadas só como resumo SHA-256
 -- fontes: as seis organizações que publicam no Minho Access Point (minhoaccesspoint.eu); os contactos são fictícios

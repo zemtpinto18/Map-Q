@@ -3,6 +3,7 @@ package pt.uminho.mapq.avaliacao;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -21,8 +22,10 @@ import pt.uminho.mapq.avaliacao.Falha.Gravidade;
  *   <li>RN03: só com Avisos, o selo é Aceitável;</li>
  *   <li>RN02: sem falhas, o selo é Bom.</li>
  * </ol>
- * A pontuação (RN11) é a média ponderada das seis dimensões e não decide o selo. A indicação para o NAP
- * segue a RN06: só com selo Bom ou Aceitável.
+ * A pontuação (RN11, revista no M3) não decide o selo: a média ponderada das seis dimensões coloca o dataset
+ * dentro da faixa de pontos do seu selo (por omissão Bom 90–100, Aceitável 70–89, Fraco 40–69, Desatualizado
+ * 20–39). Assim, um selo melhor tem sempre mais pontos do que um pior, e dentro do mesmo selo a pontuação
+ * separa os datasets melhores dos piores. A indicação para o NAP segue a RN06: só com selo Bom ou Aceitável.
  */
 public final class ClassificadorQualidade {
 
@@ -52,13 +55,14 @@ public final class ClassificadorQualidade {
 
     /**
      * @param bloqueante   RN05: há uma falha bloqueante e o envio é rejeitado (sem selo)
-     * @param pontuacao    pontuação global, 0 a 100 (RN11)
+     * @param pontuacao    pontuação global, 0 a 100, dentro da faixa do selo (RN11)
+     * @param media        média ponderada das seis dimensões, 0 a 100, antes de ser posta na faixa
      * @param selo         selo atribuído (RN01 a RN04); nulo quando o envio é rejeitado
      * @param porDimensao  pontuação de cada uma das seis dimensões
      * @param indicacaoNap RN06: o dataset é indicado para envio ao NAP
      */
-    public record Classificacao(boolean bloqueante, int pontuacao, Selo selo, Map<Dimensao, Integer> porDimensao,
-                                boolean indicacaoNap) {
+    public record Classificacao(boolean bloqueante, int pontuacao, int media, Selo selo,
+                                Map<Dimensao, Integer> porDimensao, boolean indicacaoNap) {
     }
 
     /** Regra de atualidade que indica um calendário já expirado (RN01). */
@@ -69,31 +73,34 @@ public final class ClassificadorQualidade {
     /**
      * @param falhas                 falhas das verificações UC2.1 a UC2.5
      * @param regras                 regras com que o envio foi validado
-     * @param diasDesdeEnvioAnterior dias desde o envio anterior do mesmo dataset; nulo se é o primeiro
+     * @param intervalos             dias entre envios seguidos do mesmo dataset, do mais recente para o mais
+     *                               antigo (o primeiro é o intervalo até este envio); vazio ou nulo se é o primeiro
      */
-    public Classificacao classificar(Collection<Falha> falhas, RegrasQualidade regras, Integer diasDesdeEnvioAnterior) {
+    public Classificacao classificar(Collection<Falha> falhas, RegrasQualidade regras, List<Integer> intervalos) {
         Map<Dimensao, Integer> porDimensao = new EnumMap<>(Dimensao.class);
         boolean bloqueante = falhas.stream().anyMatch(f -> f.gravidade() == Gravidade.BLOQUEANTE);
         if (bloqueante) {
             for (Dimensao d : Dimensao.values()) {
                 porDimensao.put(d, 0);
             }
-            return new Classificacao(true, 0, null, porDimensao, false);
+            return new Classificacao(true, 0, 0, null, porDimensao, false);
         }
         boolean expirado = falhas.stream().anyMatch(f -> REGRA_EXPIRADO.equals(f.regra()));
 
-        double global = 0;
+        double soma = 0, somaPesos = 0;
         for (Dimensao d : Dimensao.values()) {
             int nota = d == Dimensao.REGULARIDADE
-                    ? notaRegularidade(diasDesdeEnvioAnterior, regras)
+                    ? notaRegularidade(intervalos, regras)
                     : notaDimensao(d, falhas, regras);
             if (d == Dimensao.ATUALIDADE && expirado) {
                 nota = 0; // dados que já não estão em vigor não têm atualidade nenhuma
             }
             porDimensao.put(d, nota);
-            global += nota * regras.pesos().getOrDefault(d, 0.0);
+            double peso = regras.pesos().getOrDefault(d, 0.0);
+            soma += nota * peso;
+            somaPesos += peso;
         }
-        int pontuacao = (int) Math.round(global);
+        double media = somaPesos > 0 ? soma / somaPesos : 0; // RN11: média ponderada das seis dimensões
 
         Selo selo;
         if (expirado) {
@@ -105,7 +112,17 @@ public final class ClassificadorQualidade {
         } else {
             selo = Selo.BOM;                                                                    // RN02
         }
-        return new Classificacao(false, pontuacao, selo, porDimensao, selo.indicadoParaNap());
+        return new Classificacao(false, naFaixa(media, selo, regras), (int) Math.round(media), selo, porDimensao,
+                selo.indicadoParaNap());
+    }
+
+    /**
+     * RN11 (revista no M3): põe a média das dimensões dentro da faixa do selo. Média 100 fica no topo da faixa,
+     * média 0 no fundo. Ex.: selo Fraco (40–69) com média 96 → 40 + 0,96 × 29 = 68.
+     */
+    static int naFaixa(double media, Selo selo, RegrasQualidade regras) {
+        int[] f = regras.faixa(selo);
+        return (int) Math.round(f[0] + Math.max(0, Math.min(100, media)) / 100.0 * (f[1] - f[0]));
     }
 
     /**
@@ -130,16 +147,16 @@ public final class ClassificadorQualidade {
     }
 
     /**
-     * Regularidade de envio (sexta dimensão da RN11), a partir do histórico de envios do dataset: 100 se é o
-     * primeiro envio ou se chegou dentro do intervalo da RN08 (30 dias); depois perde 25 pontos por cada
-     * intervalo de atraso começado. Proposta do grupo, a confirmar com o cliente.
+     * Regularidade de envio (sexta dimensão da RN11), a partir do histórico de envios do dataset (UC2.6.1, passo
+     * 3): a percentagem dos últimos intervalos entre envios (por omissão 6) que ficaram dentro do prazo da RN08
+     * (por omissão 30 dias). Primeiro envio: 100. Ex.: 5 de 6 intervalos a tempo → 83.
      */
-    static int notaRegularidade(Integer diasDesdeEnvioAnterior, RegrasQualidade regras) {
-        int limite = Math.max(1, regras.diasRegularidade());
-        if (diasDesdeEnvioAnterior == null || diasDesdeEnvioAnterior <= limite) {
+    static int notaRegularidade(List<Integer> intervalos, RegrasQualidade regras) {
+        if (intervalos == null || intervalos.isEmpty()) {
             return 100;
         }
-        int intervalosDeAtraso = (diasDesdeEnvioAnterior - limite + limite - 1) / limite;
-        return Math.max(0, 100 - 25 * intervalosDeAtraso);
+        List<Integer> ultimos = intervalos.subList(0, Math.min(intervalos.size(), Math.max(1, regras.intervalosRegularidade())));
+        long aTempo = ultimos.stream().filter(d -> d <= regras.diasRegularidade()).count();
+        return (int) Math.round(100.0 * aTempo / ultimos.size());
     }
 }
