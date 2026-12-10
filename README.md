@@ -101,6 +101,12 @@ de exemplo são inventados para a demonstração.
 | CIM do Ave (`cim-ave`)                  | Rede de Transporte Público (GTFS) |
 | CIM do Cávado (`cim-cavado`)            | Rede de Transporte Público (GTFS) |
 
+**Escolher o dataset.** No ecrã, o publicador escolhe a fonte e, dentro dela, o dataset a atualizar; cada dataset
+recebe ficheiros de um só formato. Pela API, o dataset vai no cabeçalho `X-Dataset` (por exemplo
+`-H "X-Dataset: braga-carregamento"`); um ficheiro de outro formato, ou um dataset de outra fonte, é recusado com
+422 e fica registado nas tentativas recusadas. Sem `X-Dataset`, vale o único dataset da fonte com o formato do
+ficheiro; se a fonte tiver vários datasets desse formato, o envio é recusado e pede-se o `X-Dataset`.
+
 O estado e o relatório de cada envio (falhas por ficheiro e linha, pontuação das seis dimensões, indicação NAP,
 histórico de estados) ficam em `GET /api/envios/{id}`. O ficheiro original de um envio aprovado fica em
 `GET /api/envios/{id}/ficheiro` (é a ligação que o Portal MAP recebe em cada versão publicada).
@@ -215,6 +221,23 @@ valores incoerentes (UC11.3, fluxo 3a) e só guarda com a chave do Gestor do Pen
 `demo-gestor`). Cada alteração cria uma versão nova, registada com o nome do gestor e o motivo, que só vale para
 os envios seguintes (RFT03, RFT04). A configuração é feita pelo Gestor do Pentágono no ecrã (UC11.3); o ecrã
 comunica com o servidor web por pedidos internos (`/api/regras` e `/api/regras/simular`), como o resto do painel.
+
+**Evolução de um dataset (UC4.3, UC6.2, UC7.2).** Clicar num dataset nos **Selos atuais** (ou em "Ver a evolução
+do dataset", no relatório de um envio) abre a evolução desse dataset: a pontuação de cada envio sobre as faixas dos
+selos, com os rejeitados e as mudanças de versão das regras marcados; a nota de cada dimensão ao longo do tempo; e
+a lista dos envios, que abre o relatório de cada um. Os dados vêm de `GET /api/datasets/{dataset}/historico`.
+
+**Comparar autoridades (UC4.2, UC9.1, UC9.2).** O ecrã **Autoridades** (`http://localhost:8081/autoridades`, no
+cabeçalho) junta as pontuações dos datasets por autoridade e por vertical do MAP (M1, Tabela 5): a classificação das
+autoridades pela pontuação média dos seus datasets, com a % de envios sem falhas, os rejeitados, o tempo médio de
+correção e a evolução face ao período anterior; e uma tabela das autoridades em cada vertical, com "sem dados
+publicados" onde não há datasets. Os dados vêm de `GET /api/autoridades?dias=30` (`dias=0`: todo o histórico).
+
+**Relatório por operador (UC8.1, UC8.2).** No ecrã Autoridades, o botão **Relatório** de cada autoridade abre o
+relatório de qualidade desse operador no período escolhido: a pontuação e a sua evolução, os envios rejeitados, as
+falhas de transmissão, as falhas mais frequentes, os alertas e os tempos de correção. **Guardar em PDF** abre a
+impressão do browser (escolher "Guardar como PDF") e regista a exportação. Os dados vêm de
+`GET /api/autoridades/{fonte}/relatorio?dias=30`; cada pedido fica guardado com um número.
 
 ## Simplificações em relação ao M2
 

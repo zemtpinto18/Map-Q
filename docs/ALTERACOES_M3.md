@@ -256,6 +256,61 @@ refinamento a explicar no relatório do M3.
 - *Onde*: `avaliacao/CatalogoRegras.java` (a lista das regras), `RegrasQualidade.verifica`/`soLigadas`,
   `RotasValidacao.acrescentar`, `web/RotasRegras.java` (catálogo e simulação), `web/regras.html`.
 
+**3.14 Evolução de um dataset (UC4.3, UC6.2, UC7.2).**
+- *Antes*: cada classificação ficava guardada (DC8), mas o painel só mostrava o selo atual e os últimos envios de
+  todos os datasets misturados.
+- *Agora*: cada dataset dos Selos atuais abre a sua evolução: a pontuação de cada envio sobre as faixas dos selos
+  (rejeitados com ✕; uma linha marca a mudança de versão das regras, que explica uma pontuação diferente com o mesmo
+  ficheiro, RFT04), a nota de cada dimensão ao longo do tempo, e a lista dos envios (os últimos 100), que abre o
+  relatório de cada um. O relatório de um envio tem também um botão para a evolução do seu dataset.
+- *Onde*: `BaseDados.historicoDataset`, `web/RotasWeb.java` (`GET /api/datasets/{dataset}/historico`), `web/index.html`.
+
+**3.15 Indicadores por autoridade e por vertical (UC4.2, UC9.1, UC9.2).**
+- *Antes*: só havia indicadores por dataset.
+- *Agora*: o catálogo tem o vertical de cada dataset (os cinco do M1, Tabela 5: transporte rodoviário, mobilidade
+  elétrica, estacionamento, mobilidade suave, monitorização; os contadores de Guimarães, que no portal do MAP não têm vertical, ficam na monitorização de mobilidade urbana). O ecrã **Autoridades** mostra, num período (7 dias,
+  30 dias ou todo o histórico): a pontuação média da região; a classificação das autoridades pela pontuação média dos
+  seus datasets, com a % de envios sem falhas, os envios rejeitados, o tempo médio de
+  correção (de um envio rejeitado, Fraco ou Desatualizado até ao primeiro envio Bom ou Aceitável do mesmo dataset) e
+  a evolução face ao período anterior (UC4.2, passo 4; UC9.1); e a tabela de cada autoridade em cada vertical, com
+  "sem dados publicados" onde não há datasets (UC4.2 3a, UC9.2). Cada célula abre a evolução do dataset.
+- *Simplificações*: o M1 manda agregar uma vez por dia (Temporizador) e guardar os indicadores no histórico; aqui
+  são calculados quando o ecrã os pede, a partir das classificações já guardadas (o resultado é o mesmo). As
+  autoridades são as seis fontes registadas na demonstração, não as nove do Pentágono, e não há perfis (RFT02).
+- *Onde*: `db/schema.sql` (coluna `vertical`), `BaseDados.indicadoresAutoridades`, `web/RotasWeb.java`
+  (`/autoridades`, `GET /api/autoridades`), `web/autoridades.html`.
+
+**3.16 O publicador escolhe o dataset (UC1.1, UC1.2).**
+- *Antes*: a receção escolhia o dataset pelo formato do ficheiro, e cada fonte só podia ter um dataset por formato.
+- *Agora*: o ecrã de envio mostra os datasets da fonte escolhida, com o formato e o vertical de cada um, e o
+  publicador escolhe o dataset que vai atualizar (como no M1, UC1.1 3a, onde o publicador indica o dataset). A API
+  aceita o cabeçalho `X-Dataset`. A receção recusa (422) um ficheiro cujo formato não é o do dataset escolhido, ou um
+  dataset de outra fonte. Uma fonte pode passar a ter vários datasets do mesmo formato (saiu a restrição
+  `UNIQUE (fonte, formato)` do catálogo); sem `X-Dataset`, só se aceita o envio se a fonte tiver um único dataset
+  desse formato.
+- *Onde*: `rececao/RotasRececao.java`, `BaseDados.datasetsDaFonte`/`fonteEFormatoDoDataset`, `db/schema.sql`,
+  `web/index.html`, `demo.sh`.
+
+**3.17 Relatório de qualidade por operador (UC8.1, UC8.2; RF11).**
+- *Antes*: não havia relatório por operador; só o relatório de cada envio.
+- *Agora*: no ecrã **Autoridades**, cada autoridade tem um botão **Relatório**, que abre `/relatorio` com o operador
+  e o período escolhidos (7, 30 ou 90 dias, ou desde o início). O relatório (UC8.1, passo 2) tem: a pontuação média
+  dos datasets e a sua evolução face ao período anterior; os envios, a % sem falhas, os rejeitados, as falhas de
+  transmissão (ficheiros recusados pela receção, da tabela `tentativas_recusadas`), os alertas e o tempo médio de
+  correção; cada dataset com o selo, a pontuação e a evolução no período; um gráfico da pontuação de cada envio; as
+  falhas mais frequentes (em quantos envios apareceu cada regra); os envios rejeitados, Fracos ou Desatualizados, com
+  o motivo principal e quando foram corrigidos; e os alertas, resolvidos ou por resolver. Sem envios no período, o
+  relatório diz que o operador não enviou dados (fluxo 2a). Cada relatório gerado fica guardado com um número
+  (UC8.1, passo 4), com a versão das regras usada (UC8.2, passo 2). **Guardar em PDF** regista a exportação (UC8.2,
+  passo 4; RFT03) e abre a impressão do browser, com uma folha A4 só com o relatório.
+- *Simplificações*: o PDF é gerado pelo browser ("Guardar como PDF"), não pelo servidor, e não há exportação em
+  CSV. O relatório mensal automático (fluxo 1a) precisa do Temporizador, que fica fora (como o UC5.3). Um alerta
+  conta como resolvido quando chega um envio Bom ou Aceitável do mesmo dataset depois da última ocorrência.
+- *Onde*: `db/schema.sql` (tabelas `relatorios` e `exportacoes_relatorio`), `BaseDados.relatorioAutoridade`,
+  `guardarRelatorio`, `registarExportacao`, `web/RotasWeb.java` (`/relatorio`,
+  `GET /api/autoridades/{fonte}/relatorio?dias=30`, `POST /api/relatorios/{numero}/exportacao`),
+  `web/relatorio.html`, `web/autoridades.html`.
+
 ## 4. Outros
 
 - **Docker**: os nós deixaram de partilhar o nome de imagem `mapq:m3`, que fazia o `docker compose up --build`
@@ -274,5 +329,7 @@ refinamento a explicar no relatório do M3.
 
 - Escalamento de alertas (UC5.3) e alerta de dataset sem envios há 30 dias (RN08): precisam do nó de tarefas
   periódicas, que é de outros cenários.
+- Relatório mensal automático (UC8.1, fluxo 1a) e exportação em CSV (UC8.2): o relatório é pedido pelo técnico e
+  exportado em PDF pela impressão do browser.
 - Regras por tipo de dataset (UC1.3, passo 3): há um só conjunto de regras ativo.
 - Email real por SMTP e HTTPS: simulados numa demonstração local.

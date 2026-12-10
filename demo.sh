@@ -14,9 +14,9 @@ nota() { printf '\033[2m%s\033[0m\n' "$1"; }
 
 # envia um ficheiro como a fonte indicada; mostra a resposta e o tempo até ela (RNF17: menos de 2 s)
 enviar() {
-  local fonte=$1 chave=$2 ficheiro=$3
+  local fonte=$1 chave=$2 ficheiro=$3 dataset=${4:-}
   curl -s -w '\n(resposta em %{time_total} s, HTTP %{http_code})\n' -X POST "$API/api/envios" \
-    -H "X-Fonte: $fonte" -H "X-Chave: $chave" -H "X-Nome-Ficheiro: $(basename "$ficheiro")" \
+    -H "X-Fonte: $fonte" -H "X-Chave: $chave" -H "X-Nome-Ficheiro: $(basename "$ficheiro")" ${dataset:+-H "X-Dataset: $dataset"} \
     -H "Content-Type: application/octet-stream" --data-binary @"$ficheiro"
 }
 
@@ -108,8 +108,8 @@ titulo "RFT03 — tentativas recusadas ficam registadas (fonte desconhecida, for
 enviar intrusa errada "$DIR/gtfs/bom-tudo-certo.zip"
 printf 'isto não é um formato aceite' > "${TMPDIR:-/tmp}/mapq-texto.bin"
 enviar cm-braga demo-cm-braga "${TMPDIR:-/tmp}/mapq-texto.bin"
-nota "A CIM do Cávado só tem um dataset GTFS: um CSV dela é recusado à entrada (422), sem estragar o selo do cim-cavado-rede-tp"
-enviar cim-cavado demo-cim-cavado "$DIR/csv/bom-tudo-certo.csv"
+nota "Um CSV enviado para o dataset GTFS da CIM do Cávado é recusado à entrada (422), sem estragar o selo do cim-cavado-rede-tp"
+enviar cim-cavado demo-cim-cavado "$DIR/csv/bom-tudo-certo.csv" cim-cavado-rede-tp
 psql_mapq "SELECT fonte, nome_ficheiro, codigo_http, motivo FROM tentativas_recusadas ORDER BY id"
 
 titulo "Outros formatos: rota própria de cada formato (DC3), com as mesmas cinco verificações e os mesmos cinco casos"
@@ -129,6 +129,37 @@ enviar cim-cavado demo-cim-cavado "$DIR/gtfs/bom-tudo-certo.zip" | head -1
 sleep 6
 psql_mapq "SELECT e.nome_ficheiro, e.dataset, CASE WHEN c.bloqueante THEN 'REJEITADO' ELSE c.selo END AS selo, c.pontuacao FROM envios e LEFT JOIN classificacoes c ON c.envio_id = e.id WHERE e.formato <> 'GTFS' ORDER BY e.recebido_em"
 psql_mapq "SELECT dataset, fonte, formato, selo, pontuacao FROM catalogo ORDER BY fonte, dataset"
+
+titulo "UC4.3, UC6.2, UC7.2 Evolução de um dataset: os envios da Rede de Braga, por ordem"
+if command -v jq >/dev/null; then
+  curl -s "$API/api/datasets/braga-rede-tp/historico" | jq -r '.envios[] | "  \(.recebidoEm[11:19])  \(.ficheiro)  \(if .rejeitado then "rejeitado" else "\(.selo // .estado) \(.pontuacao // "")" end)  regras \(.versaoRegras // "-")"'
+else
+  curl -s "$API/api/datasets/braga-rede-tp/historico" \
+    | grep -o '"ficheiro":"[^"]*","estado":"[^"]*","recebidoEm":"[^"]*","rejeitado":[a-z]*,"pontuacao":[0-9a-z]*,"media":[0-9a-z]*,"selo":[^,]*,"versaoRegras":[^,]*' \
+    | sed -E 's/"ficheiro":"([^"]*)","estado":"([^"]*)","recebidoEm":"[^T]*T([0-9:]{8})[^"]*","rejeitado":([a-z]*),"pontuacao":([0-9a-z]*),"media":[0-9a-z]*,"selo":"?([^",]*)"?,"versaoRegras":"?([^",]*)"?/  \3  \1  \6 \5  (\2, regras \7)/' \
+    | sed -E 's/  null [0-9a-z]*  \(/  rejeitado  (/'
+fi
+nota "No painel: clicar na Rede de Braga, nos Selos atuais"
+
+titulo "UC4.2, UC9.1 Indicadores por autoridade: classificação pela pontuação média dos datasets"
+if command -v jq >/dev/null; then
+  curl -s "$API/api/autoridades?dias=30" | jq -r '.autoridades[] | "  \(.pontuacaoMedia // "-")  \(.nome)  (\(.datasets | length) datasets, \(.envios) envios, \(.percentagemSemFalhas // "-") % sem falhas, \(.rejeitados) rejeitados)"'
+else
+  R=$(curl -s "$API/api/autoridades?dias=30")
+  paste -d' ' \
+    <(printf '%s' "$R" | grep -o '"pontuacaoMedia":[0-9a-z]*,"evolucao"' | sed -E 's/"pontuacaoMedia":([0-9a-z]*),.*/  \1/') \
+    <(printf '%s' "$R" | grep -o '"nome":"[^"]*","datasets":\[' | sed -E 's/"nome":"([^"]*)".*/ \1/') \
+    <(printf '%s' "$R" | grep -o '"envios":[0-9]*,"semFalhas":[0-9]*,"percentagemSemFalhas":[0-9a-z]*,"rejeitados":[0-9]*' \
+      | sed -E 's/"envios":([0-9]*),"semFalhas":[0-9]*,"percentagemSemFalhas":([0-9a-z]*),"rejeitados":([0-9]*)/ (\1 envios, \2 % sem falhas, \3 rejeitados)/')
+fi
+nota "No painel: separador Autoridades (http://localhost:8081/autoridades)"
+
+titulo "UC8.1 Relatório de qualidade da Câmara Municipal de Braga (últimos 30 dias)"
+R=$(curl -s "$API/api/autoridades/cm-braga/relatorio?dias=30")
+printf '%s' "$R" | grep -o '"numero":[0-9]*' | sed -E 's/"numero":/  relatório n.º /'
+printf '%s' "$R" | grep -o '"resumo":{[^}]*}' | sed -E 's/"resumo":\{//; s/\}$//; s/,/\n/g; s/"//g; s/:/: /g' \
+  | grep -E '^(envios|rejeitados|pontuacaoMedia|tentativasRecusadas|alertas|porCorrigir):' | sed 's/^/  /'
+nota "No painel: Autoridades, botão Relatório (http://localhost:8081/relatorio?fonte=cm-braga&dias=30), Guardar em PDF"
 
 titulo "O que chegou ao Portal MAP (simulado): versões e metadados (selo, pontuação, NAP)"
 if command -v jq >/dev/null; then curl -s "$CKAN/simulador/publicados" | jq '.datasets'; else

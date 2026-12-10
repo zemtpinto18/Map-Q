@@ -40,6 +40,68 @@ public class RotasWeb extends RouteBuilder {
                 .process(e -> Json.responder(e, 200, bd.listarEnvios(40)));
         from("platform-http:/api/catalogo?httpMethodRestrict=GET").routeId("listar-catalogo")
                 .process(e -> Json.responder(e, 200, bd.listarCatalogo()));
+        // UC4.2, UC9.1, UC9.2: ecrã de comparação das autoridades e os seus indicadores (dias=0: todo o histórico)
+        String autoridades = recurso("/web/autoridades.html");
+        from("platform-http:/autoridades?httpMethodRestrict=GET").routeId("ecra-autoridades")
+                .process(e -> {
+                    e.getMessage().removeHeaders("*");
+                    e.getMessage().setHeader(Exchange.CONTENT_TYPE, "text/html; charset=utf-8");
+                    e.getMessage().setBody(autoridades);
+                });
+        from("platform-http:/api/autoridades?httpMethodRestrict=GET").routeId("indicadores-autoridades")
+                .process(e -> {
+                    int dias = 30;
+                    String q = e.getIn().getHeader("dias", String.class);
+                    if (q != null && q.matches("\\d{1,4}")) {
+                        dias = Integer.parseInt(q);
+                    }
+                    Json.responder(e, 200, bd.indicadoresAutoridades(dias));
+                });
+        // UC8.1 Gerar relatório (por operador e período) e UC8.2 Exportar (PDF, pela impressão do browser)
+        String relatorio = recurso("/web/relatorio.html");
+        from("platform-http:/relatorio?httpMethodRestrict=GET").routeId("ecra-relatorio")
+                .process(e -> {
+                    e.getMessage().removeHeaders("*");
+                    e.getMessage().setHeader(Exchange.CONTENT_TYPE, "text/html; charset=utf-8");
+                    e.getMessage().setBody(relatorio);
+                });
+        from("platform-http:/api/autoridades/{fonte}/relatorio?httpMethodRestrict=GET").routeId("gerar-relatorio")
+                .process(e -> {
+                    int dias = 30;
+                    String q = e.getIn().getHeader("dias", String.class);
+                    if (q != null && q.matches("\\d{1,4}")) {
+                        dias = Integer.parseInt(q);
+                    }
+                    String fonte = e.getIn().getHeader("fonte", String.class);
+                    var r = bd.relatorioAutoridade(fonte, dias);
+                    if (r.isEmpty()) {
+                        Json.responder(e, 404, Json.erro("Operador desconhecido."));
+                        return;
+                    }
+                    Map<String, Object> m = new java.util.LinkedHashMap<>(r.get());
+                    long id = bd.guardarRelatorio(fonte, dias, (String) m.get("versaoRegras"), Json.MAPPER.writeValueAsString(m));
+                    m.put("numero", id);
+                    Json.responder(e, 200, m);
+                });
+        from("platform-http:/api/relatorios/{id}/exportacao?httpMethodRestrict=POST").routeId("exportar-relatorio")
+                .process(e -> {
+                    String id = e.getIn().getHeader("id", String.class);
+                    if (id == null || !id.matches("\\d{1,18}") || !bd.registarExportacao(Long.parseLong(id), "PDF")) {
+                        Json.responder(e, 404, Json.erro("Relatório desconhecido."));
+                        return;
+                    }
+                    Json.responder(e, 200, Map.of("registado", true));
+                });
+        // UC4.3, UC6.2, UC7.2: evolução de um dataset (os seus envios, com selo, pontuação e notas por dimensão)
+        from("platform-http:/api/datasets/{dataset}/historico?httpMethodRestrict=GET").routeId("historico-dataset")
+                .process(e -> {
+                    var h = bd.historicoDataset(e.getIn().getHeader("dataset", String.class), 100);
+                    if (h.isPresent()) {
+                        Json.responder(e, 200, h.get());
+                    } else {
+                        Json.responder(e, 404, Json.erro("Dataset desconhecido."));
+                    }
+                });
         from("platform-http:/api/fontes?httpMethodRestrict=GET").routeId("listar-fontes")
                 .process(e -> Json.responder(e, 200, bd.listarFontes()));
         from("platform-http:/api/avisos?httpMethodRestrict=GET").routeId("listar-avisos")

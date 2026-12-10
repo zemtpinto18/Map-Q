@@ -153,14 +153,39 @@ public class RotasRececao extends RouteBuilder {
                     "Formato não suportado. Aceites: GTFS (zip), GeoJSON, CSV e KML (RNF12)");
             return;
         }
-        // cada formato vai para o dataset da fonte registado para esse formato (uma fonte pode ter vários datasets)
-        Optional<String> dataset = bd.datasetDaFonte(fonte.get().id(), formato.get());
-        if (dataset.isEmpty()) {
-            List<String> aceites = bd.formatosDaFonte(fonte.get().id());
-            recusar(e, 422, idFonte, nome, dados.length, "A fonte " + fonte.get().id() + " não tem nenhum dataset "
-                    + "registado para o formato " + formato.get().name() + ". Formatos desta fonte: "
-                    + (aceites.isEmpty() ? "nenhum" : String.join(", ", aceites)));
-            return;
+        // o dataset: o que o publicador escolheu (X-Dataset), que tem de ser desta fonte e deste formato; sem escolha,
+        // o único dataset da fonte com este formato (UC1.3, fluxo 3a: o formato não corresponde ao dataset)
+        String escolhido = e.getIn().getHeader("X-Dataset", String.class);
+        Optional<String> dataset;
+        if (escolhido != null && !escolhido.isBlank()) {
+            Optional<String[]> ff = bd.fonteEFormatoDoDataset(escolhido.trim());
+            if (ff.isEmpty() || !ff.get()[0].equals(fonte.get().id())) {
+                recusar(e, 422, idFonte, nome, dados.length, "O dataset " + escolhido.trim() + " não é da fonte "
+                        + fonte.get().id() + ". Datasets desta fonte: " + String.join(", ", bd.formatosDaFonte(fonte.get().id())));
+                return;
+            }
+            if (!ff.get()[1].equals(formato.get().name())) {
+                recusar(e, 422, idFonte, nome, dados.length, "O dataset " + escolhido.trim() + " recebe ficheiros "
+                        + ff.get()[1] + " e o ficheiro enviado é " + formato.get().name()
+                        + ". Escolha o dataset certo ou envie um ficheiro " + ff.get()[1] + ".");
+                return;
+            }
+            dataset = Optional.of(escolhido.trim());
+        } else {
+            List<String> candidatos = bd.datasetsDaFonte(fonte.get().id(), formato.get());
+            if (candidatos.isEmpty()) {
+                List<String> aceites = bd.formatosDaFonte(fonte.get().id());
+                recusar(e, 422, idFonte, nome, dados.length, "A fonte " + fonte.get().id() + " não tem nenhum dataset "
+                        + "registado para o formato " + formato.get().name() + ". Datasets desta fonte: "
+                        + (aceites.isEmpty() ? "nenhum" : String.join(", ", aceites)));
+                return;
+            }
+            if (candidatos.size() > 1) {
+                recusar(e, 422, idFonte, nome, dados.length, "A fonte " + fonte.get().id() + " tem vários datasets "
+                        + formato.get().name() + " (" + String.join(", ", candidatos) + "): indique o dataset no cabeçalho X-Dataset.");
+                return;
+            }
+            dataset = Optional.of(candidatos.get(0));
         }
         String id = UUID.randomUUID().toString();
         // DC4: o ficheiro fica no armazenamento; a mensagem leva só a referência

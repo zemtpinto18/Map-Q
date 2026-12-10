@@ -116,20 +116,20 @@ CREATE TRIGGER classificacoes_imutaveis BEFORE UPDATE OR DELETE ON classificacoe
 
 -- {UC1.1.d} Catálogo de datasets: a ficha de cada dataset (fonte, formato, nome, licença) e o selo e a pontuação
 -- atuais, que mudam com o tempo (escritos só pelo Classificador, F4).
--- Uma fonte pode ter vários datasets, um por formato: a receção escolhe o dataset pelo formato do ficheiro
--- e recusa o envio se a fonte não tiver nenhum dataset registado para esse formato.
+-- Uma fonte pode ter vários datasets, também do mesmo formato: o publicador escolhe o dataset (X-Dataset) e a receção
+-- recusa o ficheiro se o formato não for o do dataset. Sem escolha, vale o único dataset da fonte nesse formato.
 CREATE TABLE catalogo (
     dataset        TEXT PRIMARY KEY,
     fonte          TEXT NOT NULL REFERENCES fontes(id),
     formato        TEXT NOT NULL,                 -- GTFS, GEOJSON, CSV ou KML
     nome           TEXT,
     licenca        TEXT,                          -- RN07: sem licença, a conformidade tem uma falha Importante
+    vertical       TEXT,                          -- área temática do MAP (M1, Tabela 5), para os indicadores por vertical (UC4.2, UC9.2)
     ultimo_envio   TEXT REFERENCES envios(id),
     selo           TEXT,
     pontuacao      INT,
     indicacao_nap  BOOLEAN,
-    atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (fonte, formato)
+    atualizado_em  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 -- {UC5.1.d} Registo de alertas. Um alerta aberto junta as ocorrências do mesmo problema (UC5.1, fluxo 2a)
@@ -199,13 +199,31 @@ INSERT INTO fontes (id, nome, chave_sha256, contacto) VALUES
 
 -- datasets de cada fonte (registados com a fonte, {UC12.3.d}): alguns dos que estas organizações publicam no MAP,
 -- cada um num formato; a Rede Guimabus não tem licença, para mostrar a RN07
-INSERT INTO catalogo (dataset, fonte, formato, nome, licenca) VALUES
-    ('braga-rede-tp',         'cm-braga',     'GTFS',    'Rede de Transporte Público de Braga',         'CC-BY-4.0'),
-    ('braga-carregamento',    'cm-braga',     'KML',     'Pontos de Carregamento Elétrico de Braga',    'CC-BY-4.0'),
-    ('braga-estacionamento',  'cm-braga',     'GEOJSON', 'Parques de Estacionamento de Braga',          'CC-BY-4.0'),
-    ('guimaraes-guimabus',    'cm-guimaraes', 'GTFS',    'Rede de Transporte Público Guimabus',         NULL),
-    ('guimaraes-contadores',  'cm-guimaraes', 'CSV',     'Contadores de Mobilidade de Guimarães',       'CC-BY-4.0'),
-    ('barcelos-rede-tp',      'cm-barcelos',  'GTFS',    'Rede de Transporte Público de Barcelos',      'CC-BY-4.0'),
-    ('famalicao-ciclovias',   'cm-famalicao', 'GEOJSON', 'Ciclovias de Vila Nova de Famalicão',         'CC-BY-4.0'),
-    ('cim-ave-rede-tp',       'cim-ave',      'GTFS',    'Rede de Transporte Público CIM do Ave',       'CC-BY-4.0'),
-    ('cim-cavado-rede-tp',    'cim-cavado',   'GTFS',    'Rede de Transporte Público CIM do Cávado',    'CC-BY-4.0');
+INSERT INTO catalogo (dataset, fonte, formato, nome, licenca, vertical) VALUES
+    ('braga-rede-tp',         'cm-braga',     'GTFS',    'Rede de Transporte Público de Braga',         'CC-BY-4.0', 'TRANSPORTE'),
+    ('braga-carregamento',    'cm-braga',     'KML',     'Pontos de Carregamento Elétrico de Braga',    'CC-BY-4.0', 'MOBILIDADE_ELETRICA'),
+    ('braga-estacionamento',  'cm-braga',     'GEOJSON', 'Parques de Estacionamento de Braga',          'CC-BY-4.0', 'ESTACIONAMENTO'),
+    ('guimaraes-guimabus',    'cm-guimaraes', 'GTFS',    'Rede de Transporte Público Guimabus',         NULL, 'TRANSPORTE'),
+    ('guimaraes-contadores',  'cm-guimaraes', 'CSV',     'Contadores de Mobilidade de Guimarães',       'CC-BY-4.0', 'MONITORIZACAO'),
+    ('barcelos-rede-tp',      'cm-barcelos',  'GTFS',    'Rede de Transporte Público de Barcelos',      'CC-BY-4.0', 'TRANSPORTE'),
+    ('famalicao-ciclovias',   'cm-famalicao', 'GEOJSON', 'Ciclovias de Vila Nova de Famalicão',         'CC-BY-4.0', 'MOBILIDADE_SUAVE'),
+    ('cim-ave-rede-tp',       'cim-ave',      'GTFS',    'Rede de Transporte Público CIM do Ave',       'CC-BY-4.0', 'TRANSPORTE'),
+    ('cim-cavado-rede-tp',    'cim-cavado',   'GTFS',    'Rede de Transporte Público CIM do Cávado',    'CC-BY-4.0', 'TRANSPORTE');
+
+-- {UC8.1.d} Relatórios gerados por operador e período (UC8.1, passo 4), com o conteúdo tal como foi mostrado
+CREATE TABLE relatorios (
+    id             BIGSERIAL PRIMARY KEY,
+    fonte          TEXT NOT NULL REFERENCES fontes(id),
+    dias           INT NOT NULL,                  -- tamanho do período (0: todo o histórico)
+    versao_regras  TEXT NOT NULL,
+    conteudo       TEXT NOT NULL,                 -- o relatório em JSON
+    gerado_em      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- exportações de cada relatório (UC8.2, passo 4; RFT03)
+CREATE TABLE exportacoes_relatorio (
+    id            BIGSERIAL PRIMARY KEY,
+    relatorio_id  BIGINT NOT NULL REFERENCES relatorios(id),
+    formato       TEXT NOT NULL,                  -- PDF
+    em            TIMESTAMPTZ NOT NULL DEFAULT now()
+);

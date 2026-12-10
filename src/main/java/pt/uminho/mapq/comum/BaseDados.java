@@ -9,12 +9,16 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
@@ -83,14 +87,29 @@ public final class BaseDados {
         }
     }
 
-    /** O dataset da fonte para este formato (uma fonte pode ter vários datasets, um por formato). */
-    public Optional<String> datasetDaFonte(String fonte, Formato formato) throws SQLException {
+    /** Os datasets da fonte com este formato (uma fonte pode ter vários datasets, até do mesmo formato). */
+    public List<String> datasetsDaFonte(String fonte, Formato formato) throws SQLException {
+        List<String> out = new ArrayList<>();
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
-                "SELECT dataset FROM catalogo WHERE fonte = ? AND formato = ?")) {
+                "SELECT dataset FROM catalogo WHERE fonte = ? AND formato = ? ORDER BY dataset")) {
             ps.setString(1, fonte);
             ps.setString(2, formato.name());
             try (ResultSet rs = ps.executeQuery()) {
-                return rs.next() ? Optional.of(rs.getString(1)) : Optional.empty();
+                while (rs.next()) {
+                    out.add(rs.getString(1));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** A fonte e o formato de um dataset do catalogo ({fonte, formato}), se existir. */
+    public Optional<String[]> fonteEFormatoDoDataset(String dataset) throws SQLException {
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
+                "SELECT fonte, formato FROM catalogo WHERE dataset = ?")) {
+            ps.setString(1, dataset);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? Optional.of(new String[] {rs.getString(1), rs.getString(2)}) : Optional.empty();
             }
         }
     }
@@ -776,12 +795,489 @@ public final class BaseDados {
         return out;
     }
 
+    /**
+     * UC4.3, UC6.2, UC7.2: a ficha de um dataset com os seus envios, do mais antigo para o mais recente (os últimos
+     * {@code limite}), com o selo, a pontuação, a nota de cada dimensão e a versão das regras de cada um.
+     * Vazio se o dataset não existir.
+     */
+    public Optional<Map<String, Object>> historicoDataset(String dataset, int limite) throws SQLException {
+        Map<String, Object> r = new LinkedHashMap<>();
+        try (Connection c = ligar()) {
+            try (PreparedStatement ps = c.prepareStatement("SELECT k.dataset, k.nome, k.fonte, f.nome, k.formato, k.selo, "
+                    + "k.pontuacao, k.indicacao_nap, k.licenca FROM catalogo k JOIN fontes f ON f.id = k.fonte WHERE k.dataset = ?")) {
+                ps.setString(1, dataset);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (!rs.next()) {
+                        return Optional.empty();
+                    }
+                    r.put("dataset", rs.getString(1));
+                    r.put("nome", rs.getString(2));
+                    r.put("fonte", rs.getString(3));
+                    r.put("operador", rs.getString(4));
+                    r.put("formato", rs.getString(5));
+                    r.put("selo", rs.getString(6));
+                    r.put("pontuacao", rs.getObject(7) == null ? null : rs.getInt(7));
+                    r.put("indicacaoNap", rs.getObject(8) == null ? null : rs.getBoolean(8));
+                    r.put("licenca", rs.getString(9));
+                }
+            }
+            List<Map<String, Object>> envios = new ArrayList<>();
+            try (PreparedStatement ps = c.prepareStatement("SELECT * FROM (SELECT e.id, e.nome_ficheiro, e.estado, "
+                    + "e.recebido_em, cl.bloqueante, cl.pontuacao, cl.media, cl.selo, coalesce(cl.versao_regras, v.versao_regras), "
+                    + "v.falhas, cl.completude, cl.valores, cl.atualidade, cl.consistencia, cl.conformidade, cl.regularidade "
+                    + "FROM envios e LEFT JOIN classificacoes cl ON cl.envio_id = e.id LEFT JOIN validacoes v ON v.envio_id = e.id "
+                    + "WHERE e.dataset = ? ORDER BY e.recebido_em DESC LIMIT ?) x ORDER BY recebido_em")) {
+                ps.setString(1, dataset);
+                ps.setInt(2, limite);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        m.put("id", rs.getString(1));
+                        m.put("ficheiro", rs.getString(2));
+                        m.put("estado", rs.getString(3));
+                        m.put("recebidoEm", String.valueOf(rs.getTimestamp(4).toInstant()));
+                        m.put("rejeitado", rs.getObject(5) == null ? null : rs.getBoolean(5));
+                        m.put("pontuacao", rs.getObject(6) == null ? null : rs.getInt(6));
+                        m.put("media", rs.getObject(7) == null ? null : rs.getInt(7));
+                        m.put("selo", rs.getString(8));
+                        m.put("versaoRegras", rs.getString(9));
+                        m.put("falhas", rs.getObject(10) == null ? null : rs.getInt(10));
+                        if (rs.getObject(5) != null && !rs.getBoolean(5)) {
+                            Map<String, Object> d = new LinkedHashMap<>();
+                            String[] nomes = {"completude", "valores", "atualidade", "consistencia", "conformidade", "regularidade"};
+                            for (int i = 0; i < nomes.length; i++) {
+                                d.put(nomes[i], rs.getObject(11 + i) == null ? null : rs.getInt(11 + i));
+                            }
+                            m.put("porDimensao", d);
+                        }
+                        envios.add(m);
+                    }
+                }
+            }
+            r.put("envios", envios);
+        }
+        return Optional.of(r);
+    }
+
+    /** Os verticais do MAP (M1, Tabela 5), pela ordem do ecrã de autoridades. */
+    public static final Map<String, String> VERTICAIS = new LinkedHashMap<>();
+
+    static {
+        VERTICAIS.put("TRANSPORTE", "Serviço público de transporte rodoviário");
+        VERTICAIS.put("MOBILIDADE_ELETRICA", "Gestão de mobilidade elétrica");
+        VERTICAIS.put("ESTACIONAMENTO", "Gestão do estacionamento");
+        VERTICAIS.put("MOBILIDADE_SUAVE", "Gestão de mobilidade suave");
+        VERTICAIS.put("MONITORIZACAO", "Monitorização de mobilidade urbana");
+    }
+
+    /**
+     * UC4.2, UC9.1, UC9.2: indicadores de qualidade por autoridade (fonte) e por vertical, num período.
+     * Por autoridade: a pontuação média dos seus datasets (selo atual), a % de envios sem falhas, os envios
+     * rejeitados, o tempo médio de correção (de um envio rejeitado, Fraco ou Desatualizado até ao primeiro envio
+     * Bom ou Aceitável do mesmo dataset) e a evolução da pontuação face ao período anterior.
+     *
+     * @param dias tamanho do período em dias; 0 para todo o histórico
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> indicadoresAutoridades(int dias) throws SQLException {
+        Instant agora = Instant.now();
+        Instant inicio = dias > 0 ? agora.minusSeconds(86_400L * dias) : null;
+        Instant inicioAnterior = dias > 0 ? agora.minusSeconds(86_400L * dias * 2) : null;
+        Map<String, Map<String, Object>> aut = new LinkedHashMap<>();
+        List<Map<String, Object>> datasets = new ArrayList<>();
+        record Env(String fonte, String dataset, Instant em, boolean rejeitado, Integer pontuacao, String selo, Integer falhas) {
+        }
+        List<Env> envios = new ArrayList<>();
+        try (Connection c = ligar()) {
+            try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+                    "SELECT id, nome FROM fontes WHERE ativa ORDER BY id")) {
+                while (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("fonte", rs.getString(1));
+                    m.put("nome", rs.getString(2));
+                    m.put("datasets", new ArrayList<Map<String, Object>>());
+                    aut.put(rs.getString(1), m);
+                }
+            }
+            try (Statement st = c.createStatement(); ResultSet rs = st.executeQuery(
+                    "SELECT dataset, fonte, nome, formato, vertical, selo, pontuacao FROM catalogo ORDER BY dataset")) {
+                while (rs.next()) {
+                    Map<String, Object> d = new LinkedHashMap<>();
+                    d.put("dataset", rs.getString(1));
+                    d.put("fonte", rs.getString(2));
+                    d.put("nome", rs.getString(3));
+                    d.put("formato", rs.getString(4));
+                    d.put("vertical", rs.getString(5));
+                    d.put("selo", rs.getString(6));
+                    d.put("pontuacao", rs.getObject(7) == null ? null : rs.getInt(7));
+                    datasets.add(d);
+                    Map<String, Object> a = aut.get(rs.getString(2));
+                    if (a != null) {
+                        ((List<Map<String, Object>>) a.get("datasets")).add(d);
+                    }
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement("SELECT e.fonte, e.dataset, e.recebido_em, cl.bloqueante, "
+                    + "cl.pontuacao, cl.selo, v.falhas FROM envios e LEFT JOIN classificacoes cl ON cl.envio_id = e.id "
+                    + "LEFT JOIN validacoes v ON v.envio_id = e.id WHERE e.recebido_em >= ? ORDER BY e.recebido_em")) {
+                ps.setTimestamp(1, Timestamp.from(inicioAnterior == null ? Instant.EPOCH : inicioAnterior));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        envios.add(new Env(rs.getString(1), rs.getString(2), rs.getTimestamp(3).toInstant(),
+                                rs.getObject(4) != null && rs.getBoolean(4), rs.getObject(5) == null ? null : rs.getInt(5),
+                                rs.getString(6), rs.getObject(7) == null ? null : rs.getInt(7)));
+                    }
+                }
+            }
+        }
+        int totEnvios = 0;
+        int totSemFalhas = 0;
+        for (Map<String, Object> a : aut.values()) {
+            String fonte = (String) a.get("fonte");
+            List<Env> atuais = envios.stream().filter(e -> e.fonte().equals(fonte) && (inicio == null || !e.em().isBefore(inicio))).toList();
+            List<Env> anteriores = envios.stream().filter(e -> e.fonte().equals(fonte) && inicio != null && e.em().isBefore(inicio)).toList();
+            int semFalhas = (int) atuais.stream().filter(e -> !e.rejeitado() && e.falhas() != null && e.falhas() == 0).count();
+            a.put("envios", atuais.size());
+            a.put("semFalhas", semFalhas);
+            a.put("percentagemSemFalhas", atuais.isEmpty() ? null : Math.round(100.0 * semFalhas / atuais.size()));
+            a.put("rejeitados", atuais.stream().filter(Env::rejeitado).count());
+            totEnvios += atuais.size();
+            totSemFalhas += semFalhas;
+            // pontuação média dos datasets (selo atual): a ordem da classificação (UC9.1)
+            List<Integer> pts = ((List<Map<String, Object>>) a.get("datasets")).stream()
+                    .map(d -> (Integer) d.get("pontuacao")).filter(Objects::nonNull).toList();
+            a.put("pontuacaoMedia", pts.isEmpty() ? null : (int) Math.round(pts.stream().mapToInt(Integer::intValue).average().orElse(0)));
+            // evolução: pontuação média dos envios classificados neste período e no anterior
+            Double agoraMedia = mediaPontuacao(atuais.stream().filter(e -> !e.rejeitado()).map(Env::pontuacao).toList());
+            Double antes = mediaPontuacao(anteriores.stream().filter(e -> !e.rejeitado()).map(Env::pontuacao).toList());
+            a.put("evolucao", agoraMedia == null || antes == null ? null : (int) Math.round(agoraMedia - antes));
+            // tempo de correção: de um envio mau até ao primeiro envio bom do mesmo dataset
+            List<Long> correcoes = new ArrayList<>();
+            int porCorrigir = 0;
+            for (String ds : atuais.stream().map(Env::dataset).distinct().toList()) {
+                Instant mau = null;
+                for (Env e : atuais.stream().filter(x -> x.dataset().equals(ds)).toList()) {
+                    boolean bom = !e.rejeitado() && ("BOM".equals(e.selo()) || "ACEITAVEL".equals(e.selo()));
+                    boolean mal = e.rejeitado() || "FRACO".equals(e.selo()) || "DESATUALIZADO".equals(e.selo());
+                    if (mal && mau == null) {
+                        mau = e.em();
+                    } else if (bom && mau != null) {
+                        correcoes.add(e.em().getEpochSecond() - mau.getEpochSecond());
+                        mau = null;
+                    }
+                }
+                if (mau != null) {
+                    porCorrigir++; // datasets com um problema ainda sem envio bom a seguir
+                }
+            }
+            a.put("tempoCorrecaoSegundos", correcoes.isEmpty() ? null
+                    : Math.round(correcoes.stream().mapToLong(Long::longValue).average().orElse(0)));
+            a.put("porCorrigir", porCorrigir);
+        }
+        List<Map<String, Object>> lista = new ArrayList<>(aut.values());
+        lista.sort((x, y) -> {
+            Integer px = (Integer) x.get("pontuacaoMedia");
+            Integer py = (Integer) y.get("pontuacaoMedia");
+            if (px == null || py == null) {
+                return px == null ? (py == null ? 0 : 1) : -1;
+            }
+            return py - px;
+        });
+        // por vertical (UC9.2): a pontuação de cada autoridade em cada vertical, ou sem dados publicados
+        List<Map<String, Object>> verticais = new ArrayList<>();
+        for (Map.Entry<String, String> v : VERTICAIS.entrySet()) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("vertical", v.getKey());
+            m.put("nome", v.getValue());
+            Map<String, Object> porFonte = new LinkedHashMap<>();
+            List<Integer> pts = new ArrayList<>();
+            for (Map<String, Object> a : lista) {
+                List<Map<String, Object>> ds = ((List<Map<String, Object>>) a.get("datasets")).stream()
+                        .filter(d -> v.getKey().equals(d.get("vertical")) && d.get("pontuacao") != null).toList();
+                if (!ds.isEmpty()) {
+                    int p = (int) Math.round(ds.stream().mapToInt(d -> (Integer) d.get("pontuacao")).average().orElse(0));
+                    // o selo da célula é o pior selo dos datasets da autoridade nesse vertical
+                    String selo = ds.stream().map(d -> (String) d.get("selo"))
+                            .max(Comparator.comparingInt(BaseDados::gravidadeSelo)).orElse(null);
+                    Map<String, Object> cel = new LinkedHashMap<>();
+                    cel.put("pontuacao", p);
+                    cel.put("selo", selo);
+                    cel.put("datasets", ds.size());
+                    porFonte.put((String) a.get("fonte"), cel);
+                    pts.add(p);
+                }
+            }
+            m.put("autoridades", porFonte);
+            m.put("pontuacaoMedia", pts.isEmpty() ? null : (int) Math.round(pts.stream().mapToInt(Integer::intValue).average().orElse(0)));
+            verticais.add(m);
+        }
+        List<Integer> todas = datasets.stream().map(d -> (Integer) d.get("pontuacao")).filter(Objects::nonNull).toList();
+        Map<String, Object> regiao = new LinkedHashMap<>();
+        regiao.put("pontuacaoMedia", todas.isEmpty() ? null : (int) Math.round(todas.stream().mapToInt(Integer::intValue).average().orElse(0)));
+        regiao.put("datasets", datasets.size());
+        regiao.put("datasetsComSelo", todas.size());
+        regiao.put("datasetsBom", datasets.stream().filter(d -> "BOM".equals(d.get("selo"))).count());
+        regiao.put("indicadosNap", datasets.stream().filter(d -> "BOM".equals(d.get("selo")) || "ACEITAVEL".equals(d.get("selo"))).count());
+        regiao.put("autoridades", lista.size());
+        regiao.put("envios", totEnvios);
+        regiao.put("semFalhas", totSemFalhas);
+        regiao.put("atencao", datasets.stream().filter(d -> "FRACO".equals(d.get("selo")) || "DESATUALIZADO".equals(d.get("selo")))
+                .map(d -> {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("dataset", d.get("dataset"));
+                    m.put("nome", d.get("nome"));
+                    m.put("selo", d.get("selo"));
+                    return m;
+                }).toList());
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("dias", dias);
+        r.put("regiao", regiao);
+        r.put("autoridades", lista);
+        r.put("verticais", verticais);
+        // como no portal do MAP, há datasets sem vertical associado (M1, Tabela 5)
+        r.put("semVertical", datasets.stream().filter(d -> d.get("vertical") == null).map(d -> {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("dataset", d.get("dataset"));
+            m.put("nome", d.get("nome"));
+            m.put("fonte", d.get("fonte"));
+            m.put("selo", d.get("selo"));
+            m.put("pontuacao", d.get("pontuacao"));
+            return m;
+        }).toList());
+        return r;
+    }
+
+    /**
+     * UC8.1 Gerar relatório: a qualidade dos dados de um operador num período, para a fiscalização do contrato.
+     * Junta a pontuação e a sua evolução, os envios rejeitados, as falhas de transmissão (tentativas recusadas na
+     * receção), as falhas mais frequentes, os alertas e os tempos de correção. Vazio se a fonte não existir.
+     * Sem envios no período (fluxo 2a), {@code semDados} fica verdadeiro e o relatório diz isso mesmo.
+     *
+     * @param dias tamanho do período em dias; 0 para todo o histórico
+     */
+    @SuppressWarnings("unchecked")
+    public Optional<Map<String, Object>> relatorioAutoridade(String fonte, int dias) throws SQLException {
+        Map<String, Object> ind = indicadoresAutoridades(dias);
+        Map<String, Object> aut = ((List<Map<String, Object>>) ind.get("autoridades")).stream()
+                .filter(a -> fonte.equals(a.get("fonte"))).findFirst().orElse(null);
+        if (aut == null) {
+            return Optional.empty();
+        }
+        Instant fim = Instant.now();
+        Instant inicio = dias > 0 ? fim.minusSeconds(86_400L * dias) : Instant.EPOCH;
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("fonte", fonte);
+        r.put("nome", aut.get("nome"));
+        r.put("contacto", contactoDaFonte(fonte).orElse(null));
+        r.put("dias", dias);
+        r.put("inicio", dias > 0 ? String.valueOf(inicio) : null);
+        r.put("fim", String.valueOf(fim));
+        r.put("versaoRegras", regrasAtivas().versao());
+        // resumo: os indicadores da autoridade no ecrã de autoridades, mais as tentativas recusadas e os alertas
+        Map<String, Object> resumo = new LinkedHashMap<>();
+        for (String k : List.of("envios", "semFalhas", "percentagemSemFalhas", "rejeitados", "pontuacaoMedia", "evolucao",
+                "tempoCorrecaoSegundos", "porCorrigir")) {
+            resumo.put(k, aut.get(k));
+        }
+        List<Map<String, Object>> dsAut = (List<Map<String, Object>>) aut.get("datasets");
+        resumo.put("indicadosNap", dsAut.stream().filter(d -> "BOM".equals(d.get("selo")) || "ACEITAVEL".equals(d.get("selo"))).count());
+        resumo.put("datasets", dsAut.size());
+        // envios do período, por dataset (para a evolução e a lista de problemas)
+        record Env(String id, String ficheiro, String dataset, Instant em, boolean rejeitado, Integer pontuacao, String selo) {
+        }
+        List<Env> envios = new ArrayList<>();
+        List<Map<String, Object>> falhasFrequentes = new ArrayList<>();
+        List<Map<String, Object>> recusadas = new ArrayList<>();
+        List<Map<String, Object>> alertas = new ArrayList<>();
+        Map<String, String> motivoPrincipal = new LinkedHashMap<>();
+        try (Connection c = ligar()) {
+            try (PreparedStatement ps = c.prepareStatement("SELECT e.id, e.nome_ficheiro, e.dataset, e.recebido_em, "
+                    + "cl.bloqueante, cl.pontuacao, cl.selo FROM envios e LEFT JOIN classificacoes cl ON cl.envio_id = e.id "
+                    + "WHERE e.fonte = ? AND e.recebido_em >= ? ORDER BY e.recebido_em")) {
+                ps.setString(1, fonte);
+                ps.setTimestamp(2, Timestamp.from(inicio));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        envios.add(new Env(rs.getString(1), rs.getString(2), rs.getString(3), rs.getTimestamp(4).toInstant(),
+                                rs.getObject(5) != null && rs.getBoolean(5), rs.getObject(6) == null ? null : rs.getInt(6),
+                                rs.getString(7)));
+                    }
+                }
+            }
+            // falhas mais frequentes: em quantos envios do período apareceu cada regra
+            try (PreparedStatement ps = c.prepareStatement("SELECT r.regra, r.gravidade, r.dimensao, e.dataset, "
+                    + "count(DISTINCT r.envio_id) FROM resultados r JOIN envios e ON e.id = r.envio_id "
+                    + "WHERE e.fonte = ? AND e.recebido_em >= ? GROUP BY r.regra, r.gravidade, r.dimensao, e.dataset "
+                    + "ORDER BY 5 DESC, CASE r.gravidade WHEN 'BLOQUEANTE' THEN 0 WHEN 'IMPORTANTE' THEN 1 ELSE 2 END, r.regra "
+                    + "LIMIT 10")) {
+                ps.setString(1, fonte);
+                ps.setTimestamp(2, Timestamp.from(inicio));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        m.put("regra", rs.getString(1));
+                        m.put("descricao", pt.uminho.mapq.avaliacao.CatalogoRegras.regra(rs.getString(1))
+                                .map(pt.uminho.mapq.avaliacao.CatalogoRegras.Regra::descricao).orElse(null));
+                        m.put("gravidade", rs.getString(2));
+                        m.put("dimensao", rs.getString(3));
+                        m.put("dataset", rs.getString(4));
+                        m.put("envios", rs.getInt(5));
+                        falhasFrequentes.add(m);
+                    }
+                }
+            }
+            // o motivo principal de cada envio: a falha mais grave (a primeira registada dessa gravidade)
+            try (PreparedStatement ps = c.prepareStatement("SELECT DISTINCT ON (r.envio_id) r.envio_id, r.regra, r.mensagem "
+                    + "FROM resultados r JOIN envios e ON e.id = r.envio_id WHERE e.fonte = ? AND e.recebido_em >= ? "
+                    + "ORDER BY r.envio_id, CASE r.gravidade WHEN 'BLOQUEANTE' THEN 0 WHEN 'IMPORTANTE' THEN 1 ELSE 2 END, r.id")) {
+                ps.setString(1, fonte);
+                ps.setTimestamp(2, Timestamp.from(inicio));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        motivoPrincipal.put(rs.getString(1), rs.getString(2) + " " + rs.getString(3));
+                    }
+                }
+            }
+            // falhas de transmissão: ficheiros que a receção recusou (sem envio criado)
+            try (PreparedStatement ps = c.prepareStatement("SELECT em, nome_ficheiro, codigo_http, motivo "
+                    + "FROM tentativas_recusadas WHERE fonte = ? AND em >= ? ORDER BY em")) {
+                ps.setString(1, fonte);
+                ps.setTimestamp(2, Timestamp.from(inicio));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        m.put("em", String.valueOf(rs.getTimestamp(1).toInstant()));
+                        m.put("ficheiro", rs.getString(2));
+                        m.put("codigoHttp", rs.getInt(3));
+                        m.put("motivo", rs.getString(4));
+                        recusadas.add(m);
+                    }
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement("SELECT dataset, tipo, gravidade, motivo, ocorrencias, criado_em, "
+                    + "ultima_ocorrencia_em FROM alertas WHERE fonte = ? AND ultima_ocorrencia_em >= ? ORDER BY criado_em")) {
+                ps.setString(1, fonte);
+                ps.setTimestamp(2, Timestamp.from(inicio));
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        m.put("dataset", rs.getString(1));
+                        m.put("tipo", rs.getString(2));
+                        m.put("gravidade", rs.getString(3));
+                        m.put("motivo", rs.getString(4));
+                        m.put("ocorrencias", rs.getInt(5));
+                        m.put("criadoEm", String.valueOf(rs.getTimestamp(6).toInstant()));
+                        m.put("ultimaEm", rs.getTimestamp(7).toInstant());
+                        alertas.add(m);
+                    }
+                }
+            }
+        }
+        // um envio Bom ou Aceitável do mesmo dataset, depois de um momento
+        java.util.function.BiFunction<String, Instant, Env> corrigidoPor = (ds, depois) -> envios.stream()
+                .filter(e -> e.dataset().equals(ds) && e.em().isAfter(depois) && !e.rejeitado()
+                        && ("BOM".equals(e.selo()) || "ACEITAVEL".equals(e.selo())))
+                .findFirst().orElse(null);
+        List<Map<String, Object>> datasets = new ArrayList<>();
+        for (Map<String, Object> d : dsAut) {
+            String ds = (String) d.get("dataset");
+            List<Env> doDs = envios.stream().filter(e -> e.dataset().equals(ds)).toList();
+            Map<String, Object> m = new LinkedHashMap<>(d);
+            m.put("envios", doDs.size());
+            m.put("rejeitados", doDs.stream().filter(Env::rejeitado).count());
+            m.put("evolucao", doDs.stream().filter(e -> !e.rejeitado() && e.pontuacao() != null).map(e -> {
+                Map<String, Object> p = new LinkedHashMap<>();
+                p.put("em", String.valueOf(e.em()));
+                p.put("pontuacao", e.pontuacao());
+                p.put("selo", e.selo());
+                return p;
+            }).toList());
+            datasets.add(m);
+        }
+        List<Map<String, Object>> problemas = new ArrayList<>();
+        for (Env e : envios) {
+            if (e.rejeitado() || "FRACO".equals(e.selo()) || "DESATUALIZADO".equals(e.selo())) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("id", e.id());
+                m.put("ficheiro", e.ficheiro());
+                m.put("dataset", e.dataset());
+                m.put("em", String.valueOf(e.em()));
+                m.put("resultado", e.rejeitado() ? "REJEITADO" : e.selo());
+                m.put("motivo", motivoPrincipal.get(e.id()));
+                Env bom = corrigidoPor.apply(e.dataset(), e.em());
+                m.put("corrigidoEm", bom == null ? null : String.valueOf(bom.em()));
+                m.put("segundosAteCorrecao", bom == null ? null : bom.em().getEpochSecond() - e.em().getEpochSecond());
+                problemas.add(m);
+            }
+        }
+        // um alerta dá-se por resolvido quando chega um envio bom do mesmo dataset depois da última ocorrência
+        int abertos = 0;
+        for (Map<String, Object> a : alertas) {
+            Env bom = corrigidoPor.apply((String) a.get("dataset"), (Instant) a.remove("ultimaEm"));
+            a.put("resolvidoEm", bom == null ? null : String.valueOf(bom.em()));
+            if (bom == null) {
+                abertos++;
+            }
+        }
+        resumo.put("tentativasRecusadas", recusadas.size());
+        resumo.put("alertas", alertas.size());
+        resumo.put("alertasAbertos", abertos);
+        r.put("semDados", envios.isEmpty());
+        r.put("resumo", resumo);
+        r.put("datasets", datasets);
+        r.put("falhasFrequentes", falhasFrequentes);
+        r.put("problemas", problemas);
+        r.put("tentativasRecusadas", recusadas);
+        r.put("alertas", alertas);
+        return Optional.of(r);
+    }
+
+    /** UC8.1 (passo 4) e UC8.2 (passo 4): guarda o relatório gerado e devolve o seu número. */
+    public long guardarRelatorio(String fonte, int dias, String versaoRegras, String conteudo) throws SQLException {
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement("INSERT INTO relatorios (fonte, dias, "
+                + "versao_regras, conteudo) VALUES (?, ?, ?, ?) RETURNING id")) {
+            ps.setString(1, fonte);
+            ps.setInt(2, dias);
+            ps.setString(3, versaoRegras);
+            ps.setString(4, conteudo);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                return rs.getLong(1);
+            }
+        }
+    }
+
+    /** UC8.2 Exportar relatório: regista a exportação (RFT03). Falso se o relatório não existir. */
+    public boolean registarExportacao(long id, String formato) throws SQLException {
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO exportacoes_relatorio (relatorio_id, formato) SELECT id, ? FROM relatorios WHERE id = ?")) {
+            ps.setString(1, formato);
+            ps.setLong(2, id);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    private static Double mediaPontuacao(List<Integer> pts) {
+        List<Integer> l = pts.stream().filter(Objects::nonNull).toList();
+        return l.isEmpty() ? null : l.stream().mapToInt(Integer::intValue).average().orElse(0);
+    }
+
+    private static int gravidadeSelo(String selo) {
+        return selo == null ? -1 : switch (selo) {
+            case "BOM" -> 0;
+            case "ACEITAVEL" -> 1;
+            case "FRACO" -> 2;
+            case "DESATUALIZADO" -> 3;
+            default -> 4;
+        };
+    }
+
     /** Fontes registadas e os seus datasets (um por formato), para o ecrã de submissão. */
     public List<Map<String, Object>> listarFontes() throws SQLException {
         Map<String, Map<String, Object>> porId = new LinkedHashMap<>();
         try (Connection c = ligar(); Statement st = c.createStatement();
-             ResultSet rs = st.executeQuery("SELECT f.id, f.nome, k.dataset, k.formato, k.nome FROM fontes f "
-                     + "LEFT JOIN catalogo k ON k.fonte = f.id WHERE f.ativa ORDER BY f.nome, k.formato")) {
+             ResultSet rs = st.executeQuery("SELECT f.id, f.nome, k.dataset, k.formato, k.nome, k.vertical FROM fontes f "
+                     + "LEFT JOIN catalogo k ON k.fonte = f.id WHERE f.ativa ORDER BY f.nome, k.formato, k.nome")) {
             while (rs.next()) {
                 Map<String, Object> m = porId.computeIfAbsent(rs.getString(1), id -> {
                     Map<String, Object> f = new LinkedHashMap<>();
@@ -795,6 +1291,7 @@ public final class BaseDados {
                     d.put("dataset", rs.getString(3));
                     d.put("formato", rs.getString(4));
                     d.put("nome", rs.getString(5));
+                    d.put("vertical", rs.getString(6) == null ? null : VERTICAIS.get(rs.getString(6)));
                     @SuppressWarnings("unchecked")
                     List<Map<String, Object>> lista = (List<Map<String, Object>>) m.get("datasets");
                     lista.add(d);
