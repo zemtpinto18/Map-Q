@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
@@ -135,6 +136,10 @@ public final class FeedGtfs {
         this.tabelas = tabelas;
     }
 
+    /** Os ficheiros que as regras de validação leem; os outros não se guardam em memória. */
+    static final Set<String> USADOS = Set.of("agency.txt", "stops.txt", "routes.txt", "trips.txt", "stop_times.txt",
+            "calendar.txt", "calendar_dates.txt", "feed_info.txt");
+
     /**
      * @throws DemasiadoGrande se o conteúdo descomprimido passar de {@link #MAX_DESCOMPRIMIDO}
      * @throws IOException     se o ficheiro não for um ZIP legível
@@ -161,6 +166,13 @@ public final class FeedGtfs {
                 }
                 nome = nome.toLowerCase(Locale.ROOT);
                 if (!nome.endsWith(".txt")) {
+                    continue;
+                }
+                if (!USADOS.contains(nome)) {
+                    // ficheiros que as regras não usam (shapes.txt, tarifas, ficheiros próprios do operador): só se
+                    // descomprimem para contar o tamanho (limite contra ZIPs que rebentam). No GTFS real da CIM do Ave,
+                    // o shapes.txt tem 49 dos 67 MB e mais de um milhão de linhas.
+                    contador.transferTo(OutputStream.nullOutputStream());
                     continue;
                 }
                 // o leitor não é fechado aqui: fechá-lo fecharia o ZIP inteiro

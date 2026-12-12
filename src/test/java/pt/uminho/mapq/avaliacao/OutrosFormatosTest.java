@@ -72,6 +72,26 @@ class OutrosFormatosTest {
     }
 
     @Test
+    void geojsonIdANullNaoContaComoIdentificadorRepetido() {
+        // dados reais (suportes de bicicletas de Braga): "id": null em quase todos os elementos
+        String g = "{\"type\":\"FeatureCollection\",\"features\":["
+                + "{\"type\":\"Feature\",\"properties\":{\"id\":null},\"geometry\":{\"type\":\"Point\",\"coordinates\":[-8.42,41.55]}},"
+                + "{\"type\":\"Feature\",\"properties\":{\"id\":null},\"geometry\":{\"type\":\"Point\",\"coordinates\":[-8.43,41.55]}}]}";
+        List<Falha> f = ValidadorGeoJson.validar(b(g), REGRAS, HOJE);
+        assertEquals(Set.of("G05"), regras(f));
+    }
+
+    @Test
+    void csvColunaSempreVaziaEAvisoEValorEmFaltaEImportante() {
+        // dados reais (contadores de Guimarães): campos opcionais sempre vazios não são valores em falta
+        String c = "id,descricao,contagem\nA,,1\nB,,\nC,,3\n";
+        List<Falha> f = ValidadorCsv.validar(b(c), REGRAS, HOJE);
+        assertEquals(Set.of("S11", "S03"), regras(f));
+        assertEquals(1L, f.stream().filter(x -> x.regra().equals("S03")).count()); // só a linha B, na contagem
+        assertEquals(Falha.Gravidade.AVISO, f.stream().filter(x -> x.regra().equals("S11")).findFirst().get().gravidade());
+    }
+
+    @Test
     void csvComAspasNaoPartePelaVirgulaDentroDoCampo() {
         String c = "nome,ocupacao\n\"Avenida Central, Braga\",34\n";
         assertEquals(List.of(), ValidadorCsv.validar(b(c), REGRAS, HOJE));

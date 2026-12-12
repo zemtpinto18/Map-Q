@@ -66,7 +66,7 @@ public final class VerificacoesComuns {
         }
         if (fora) {
             c.add(Falha.importante(Dimensao.VALORES, regraFora, ficheiro, linha,
-                    quem + " fica fora do território do Pentágono Urbano (M1, UC2.2)"));
+                    quem + " fica longe do território do Pentágono Urbano (M1, UC2.2)"));
         }
     }
 

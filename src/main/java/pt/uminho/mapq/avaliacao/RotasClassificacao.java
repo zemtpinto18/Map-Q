@@ -96,6 +96,10 @@ public class RotasClassificacao extends RouteBuilder {
         } else {
             // {UC1.1.d} Catálogo de datasets: selo e pontuação atuais (UC2.6.1, passo 6)
             bd.atualizarCatalogo(v.dataset(), v.id(), cl);
+            // UC7.3: este envio resolve os alertas abertos do dataset que já não se verificam
+            bd.resolverAlertas(v.dataset(), v.id(), !cl.selo().exigeAviso(), falhas.stream().noneMatch(f ->
+                    ClassificadorQualidade.REGRA_EXPIRADO.equals(f.regra())
+                            || ClassificadorQualidade.REGRA_A_EXPIRAR.equals(f.regra())));
             estado.mudar(v.id(), EstadoEnvio.PRONTO_A_PUBLICAR, "selo " + cl.selo().descricao()
                     + (cl.indicacaoNap() ? ", indicado para o NAP" : ", sem indicação para o NAP"));
             // RN06: publicado em todos os casos; indicação NAP só com selo Bom ou Aceitável

@@ -520,6 +520,88 @@ public final class BaseDados {
         }
     }
 
+    /**
+     * UC7.3: um envio publicado resolve os alertas abertos do seu dataset que deixaram de se verificar. Com selo Bom
+     * ou Aceitável, os de envio rejeitado e selo Fraco ou Desatualizado; com a validade em dia (sem as regras A01 e
+     * A02), o de validade a expirar (RN10). Devolve quantos alertas foram resolvidos.
+     */
+    public int resolverAlertas(String dataset, String envioId, boolean bomOuAceitavel, boolean validadeEmDia)
+            throws SQLException {
+        List<String> tipos = new ArrayList<>();
+        if (bomOuAceitavel) {
+            tipos.addAll(List.of("ENVIO_REJEITADO", "SELO_FRACO", "SELO_DESATUALIZADO"));
+        }
+        if (validadeEmDia) {
+            tipos.add("VALIDADE_A_EXPIRAR");
+        }
+        if (tipos.isEmpty()) {
+            return 0;
+        }
+        // só alertas de envios anteriores a este (uma mensagem repetida de um envio antigo não resolve nada)
+        String sql = "UPDATE alertas a SET estado = 'resolvido', resolvido_em = now(), resolvido_por = ? "
+                + "WHERE a.dataset = ? AND a.estado = 'aberto' AND a.tipo = ANY (?) AND a.envio_id <> ? "
+                + "AND (SELECT recebido_em FROM envios WHERE id = a.envio_id) < (SELECT recebido_em FROM envios WHERE id = ?)";
+        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, envioId);
+            ps.setString(2, dataset);
+            ps.setArray(3, c.createArrayOf("text", tipos.toArray()));
+            ps.setString(4, envioId);
+            ps.setString(5, envioId);
+            return ps.executeUpdate();
+        }
+    }
+
+    /**
+     * UC7.3 Consultar alertas ativos: os alertas por resolver (todos) e os resolvidos mais recentes, com o dataset,
+     * a fonte, o tipo, a gravidade, a antiguidade, o email enviado e, nos resolvidos, o envio que os resolveu.
+     */
+    public Map<String, Object> listarAlertas(int resolvidos) throws SQLException {
+        String sql = "SELECT a.id, a.envio_id, a.fonte, a.dataset, cat.nome, a.tipo, a.gravidade, a.motivo, a.ocorrencias, "
+                + "a.criado_em, a.ultima_ocorrencia_em, a.estado, a.resolvido_em, a.resolvido_por, a.escalado, cl.selo, "
+                + "cl.pontuacao, (SELECT v.destinatario FROM avisos v WHERE v.alerta_id = a.id AND v.canal = 'email' "
+                + "ORDER BY v.id LIMIT 1) FROM alertas a LEFT JOIN catalogo cat ON cat.dataset = a.dataset "
+                + "LEFT JOIN classificacoes cl ON cl.envio_id = a.resolvido_por WHERE a.estado = ? "
+                + "ORDER BY %s LIMIT ?";
+        Map<String, Object> out = new LinkedHashMap<>();
+        try (Connection c = ligar()) {
+            for (String estado : List.of("aberto", "resolvido")) {
+                List<Map<String, Object>> l = new ArrayList<>();
+                try (PreparedStatement ps = c.prepareStatement(String.format(sql,
+                        "aberto".equals(estado) ? "a.criado_em" : "a.resolvido_em DESC"))) {
+                    ps.setString(1, estado);
+                    ps.setInt(2, "aberto".equals(estado) ? 500 : resolvidos);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            Map<String, Object> m = new LinkedHashMap<>();
+                            m.put("id", rs.getLong(1));
+                            m.put("envio", rs.getString(2));
+                            m.put("fonte", rs.getString(3));
+                            m.put("dataset", rs.getString(4));
+                            m.put("nomeDataset", rs.getString(5));
+                            m.put("tipo", rs.getString(6));
+                            m.put("gravidade", rs.getString(7));
+                            m.put("motivo", rs.getString(8));
+                            m.put("ocorrencias", rs.getInt(9));
+                            m.put("criadoEm", String.valueOf(rs.getTimestamp(10).toInstant()));
+                            m.put("ultimaEm", String.valueOf(rs.getTimestamp(11).toInstant()));
+                            m.put("estado", rs.getString(12));
+                            Timestamp r = rs.getTimestamp(13);
+                            m.put("resolvidoEm", r == null ? null : String.valueOf(r.toInstant()));
+                            m.put("resolvidoPor", rs.getString(14));
+                            m.put("escalado", rs.getBoolean(15));
+                            m.put("seloResolucao", rs.getString(16));
+                            m.put("pontuacaoResolucao", rs.getObject(17) == null ? null : rs.getInt(17));
+                            m.put("email", rs.getString(18));
+                            l.add(m);
+                        }
+                    }
+                }
+                out.put("aberto".equals(estado) ? "abertos" : "resolvidos", l);
+            }
+        }
+        return out;
+    }
+
     // ---------------------------------------------------------------- {UC1.1.d} Catálogo de datasets
 
     /** Selo e pontuação atuais do dataset: ao contrário dos resultados, mudam com o tempo. */
@@ -1155,7 +1237,7 @@ public final class BaseDados {
                 }
             }
             try (PreparedStatement ps = c.prepareStatement("SELECT dataset, tipo, gravidade, motivo, ocorrencias, criado_em, "
-                    + "ultima_ocorrencia_em FROM alertas WHERE fonte = ? AND ultima_ocorrencia_em >= ? ORDER BY criado_em")) {
+                    + "ultima_ocorrencia_em, resolvido_em FROM alertas WHERE fonte = ? AND ultima_ocorrencia_em >= ? ORDER BY criado_em")) {
                 ps.setString(1, fonte);
                 ps.setTimestamp(2, Timestamp.from(inicio));
                 try (ResultSet rs = ps.executeQuery()) {
@@ -1167,7 +1249,8 @@ public final class BaseDados {
                         m.put("motivo", rs.getString(4));
                         m.put("ocorrencias", rs.getInt(5));
                         m.put("criadoEm", String.valueOf(rs.getTimestamp(6).toInstant()));
-                        m.put("ultimaEm", rs.getTimestamp(7).toInstant());
+                        Timestamp res = rs.getTimestamp(8);
+                        m.put("resolvidoEm", res == null ? null : String.valueOf(res.toInstant()));
                         alertas.add(m);
                     }
                 }
@@ -1210,15 +1293,8 @@ public final class BaseDados {
                 problemas.add(m);
             }
         }
-        // um alerta dá-se por resolvido quando chega um envio bom do mesmo dataset depois da última ocorrência
-        int abertos = 0;
-        for (Map<String, Object> a : alertas) {
-            Env bom = corrigidoPor.apply((String) a.get("dataset"), (Instant) a.remove("ultimaEm"));
-            a.put("resolvidoEm", bom == null ? null : String.valueOf(bom.em()));
-            if (bom == null) {
-                abertos++;
-            }
-        }
+        // UC7.3: o estado de cada alerta é guardado quando chega o envio que o resolve
+        long abertos = alertas.stream().filter(a -> a.get("resolvidoEm") == null).count();
         resumo.put("tentativasRecusadas", recusadas.size());
         resumo.put("alertas", alertas.size());
         resumo.put("alertasAbertos", abertos);

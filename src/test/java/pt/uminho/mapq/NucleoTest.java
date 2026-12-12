@@ -140,10 +140,33 @@ class NucleoTest {
     @Test
     void paragemForaDoTerritorioEImportante() throws Exception {
         Map<String, String> f = feedValido();
-        f.put("stops.txt", "stop_id,stop_name,stop_lat,stop_lon\nS1,Avenida Central,41.5503,-8.4200\nS2,Porto - Trindade,41.1520,-8.6095\n");
+        f.put("stops.txt", "stop_id,stop_name,stop_lat,stop_lon\nS1,Avenida Central,41.5503,-8.4200\nS2,Lisboa - Oriente,38.7678,-9.0990\n");
         List<Falha> falhas = validar(f);
         assertTrue(falhas.stream().anyMatch(x -> x.regra().equals("V02") && x.gravidade() == Gravidade.IMPORTANTE));
         assertEquals(Selo.FRACO, new ClassificadorQualidade().classificar(falhas, REGRAS, null).selo());
+    }
+
+    @Test
+    void paragemNoPortoFicaDentroDaMargemESemViagensEAviso() throws Exception {
+        // dados reais (CIM do Ave): as linhas intermunicipais vão ao Porto e a Vila Real
+        Map<String, String> f = feedValido();
+        f.put("stops.txt", f.get("stops.txt") + "S3,Porto - Trindade,41.1520,-8.6095\nS4,Vila Real,41.2960,-7.7460\n");
+        List<Falha> falhas = validar(f);
+        assertTrue(falhas.stream().noneMatch(x -> x.regra().equals("V02")), falhas::toString);
+        assertEquals(1L, falhas.stream().filter(x -> x.regra().equals("K09") && x.gravidade() == Gravidade.AVISO).count());
+    }
+
+    @Test
+    void velocidadeImpossivelEntreParagensEImportante() throws Exception {
+        // dados reais (CIM do Ave): 39 km em 2 segundos
+        Map<String, String> f = feedValido();
+        f.put("stops.txt", "stop_id,stop_name,stop_lat,stop_lon\nS1,Avenida Central,41.5503,-8.4200\nS2,Póvoa de Lanhoso,41.5760,-8.2700\n");
+        f.put("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,S1,1\nT1,08:00:02,08:00:02,S2,2\n");
+        List<Falha> falhas = validar(f);
+        assertTrue(falhas.stream().anyMatch(x -> x.regra().equals("V07") && x.gravidade() == Gravidade.IMPORTANTE), falhas::toString);
+        // com 15 minutos, os mesmos 12,7 km são normais
+        f.put("stop_times.txt", "trip_id,arrival_time,departure_time,stop_id,stop_sequence\nT1,08:00:00,08:00:00,S1,1\nT1,08:15:00,08:15:00,S2,2\n");
+        assertTrue(validar(f).stream().noneMatch(x -> x.regra().equals("V07")));
     }
 
     @Test

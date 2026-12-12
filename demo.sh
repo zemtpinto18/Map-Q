@@ -67,8 +67,8 @@ titulo "RN01 — calendário expirado: publicado com selo Desatualizado e aviso 
 R=$(enviar cim-ave demo-cim-ave "$DIR/gtfs/desatualizado-calendario-expirado.zip"); echo "$R"; ID4=$(echo "$R" | id_de)
 esperar; resumo "$ID4"
 
-titulo "RN07 — dataset sem licença nos metadados (Rede Guimabus): falha Importante de conformidade, selo Fraco"
-R=$(enviar cm-guimaraes demo-cm-guimaraes "$DIR/gtfs/bom-tudo-certo.zip"); echo "$R"; ID5=$(echo "$R" | id_de)
+titulo "RN07 — dataset sem licença nos metadados (Ciclovias de Famalicão, como no portal): falha Importante de conformidade, selo Fraco"
+R=$(enviar cm-famalicao demo-cm-famalicao "$DIR/geojson/ciclovias-famalicao.geojson"); echo "$R"; ID5=$(echo "$R" | id_de)
 esperar; resumo "$ID5"
 
 titulo "S3 — o Portal MAP cai: o envio fica \"a aguardar publicação\"; a validação continua (RNF19)"
@@ -108,12 +108,14 @@ titulo "RFT03 — tentativas recusadas ficam registadas (fonte desconhecida, for
 enviar intrusa errada "$DIR/gtfs/bom-tudo-certo.zip"
 printf 'isto não é um formato aceite' > "${TMPDIR:-/tmp}/mapq-texto.bin"
 enviar cm-braga demo-cm-braga "${TMPDIR:-/tmp}/mapq-texto.bin"
-nota "Um CSV enviado para o dataset GTFS da CIM do Cávado é recusado à entrada (422), sem estragar o selo do cim-cavado-rede-tp"
-enviar cim-cavado demo-cim-cavado "$DIR/csv/bom-tudo-certo.csv" cim-cavado-rede-tp
+nota "Um CSV enviado para um dataset GTFS da CIM do Cávado é recusado à entrada (422), sem estragar o selo do cim-cavado-lote1"
+enviar cim-cavado demo-cim-cavado "$DIR/csv/bom-tudo-certo.csv" cim-cavado-lote1
+nota "A CIM do Cávado tem dois datasets GTFS (lote 1 e lote 2): sem X-Dataset, a receção não sabe qual é e recusa (422)"
+enviar cim-cavado demo-cim-cavado "$DIR/gtfs/bom-tudo-certo.zip"
 psql_mapq "SELECT fonte, nome_ficheiro, codigo_http, motivo FROM tentativas_recusadas ORDER BY id"
 
 titulo "Outros formatos: rota própria de cada formato (DC3), com as mesmas cinco verificações e os mesmos cinco casos"
-nota "GeoJSON: Parques de Estacionamento de Braga; CSV: Contadores de Mobilidade de Guimarães; KML: Pontos de Carregamento de Braga"
+nota "GeoJSON: Estacionamento de Braga; CSV: Contadores de Mobilidade de Guimarães; KML: Pontos de Carregamento de Braga"
 for caso in rejeitado-sem-elementos desatualizado-validade-expirada fraco-falhas-importantes aceitavel-so-avisos bom-tudo-certo; do
   enviar cm-braga demo-cm-braga "$DIR/geojson/$caso.geojson" | head -1
 done
@@ -123,11 +125,19 @@ done
 for caso in rejeitado-sem-elementos desatualizado-validade-expirada fraco-falhas-importantes aceitavel-so-avisos bom-tudo-certo; do
   enviar cm-braga demo-cm-braga "$DIR/kml/$caso.kml" | head -1
 done
-nota "Ciclovias de Famalicão (GeoJSON com linhas) e a rede da CIM do Cávado, para todos os datasets terem selo"
-enviar cm-famalicao demo-cm-famalicao "$DIR/geojson/ciclovias-famalicao.geojson" | head -1
-enviar cim-cavado demo-cim-cavado "$DIR/gtfs/bom-tudo-certo.zip" | head -1
+nota "Dados reais da CIM do Cávado (os dois lotes), para todos os datasets terem selo"
+enviar cim-cavado demo-cim-cavado "$DIR/reais/cim-cavado-lote1.zip" cim-cavado-lote1 | head -1
+enviar cim-cavado demo-cim-cavado "$DIR/reais/cim-cavado-lote2.zip" cim-cavado-lote2 | head -1
+nota "Dados reais do portal MAP (exemplos/reais): Guimabus (GTFS), Contadores de Guimarães (CSV), Ciclovias de Famalicão (GeoJSON), Rede da CIM do Ave, Rede TUBA de Barcelos e Rede TUB de Braga (GTFS), suportes de bicicletas de Braga (GeoJSON)"
+enviar cm-guimaraes demo-cm-guimaraes "$DIR/reais/guimaraes-guimabus.zip" guimaraes-guimabus | head -1
+enviar cm-guimaraes demo-cm-guimaraes "$DIR/reais/guimaraes-contadores.csv" guimaraes-contadores | head -1
+enviar cm-famalicao demo-cm-famalicao "$DIR/reais/famalicao-ciclovias.geojson" famalicao-ciclovias | head -1
+enviar cim-ave demo-cim-ave "$DIR/reais/cim-ave-rede-tp.zip" cim-ave-rede-tp | head -1
+enviar cm-barcelos demo-cm-barcelos "$DIR/reais/barcelos-rede-tp.zip" barcelos-rede-tp | head -1
+enviar cm-braga demo-cm-braga "$DIR/reais/braga-tub.zip" braga-rede-tp | head -1
+enviar cm-braga demo-cm-braga "$DIR/reais/braga-estacionamento-bicicletas.geojson" braga-estacionamento | head -1
 sleep 6
-psql_mapq "SELECT e.nome_ficheiro, e.dataset, CASE WHEN c.bloqueante THEN 'REJEITADO' ELSE c.selo END AS selo, c.pontuacao FROM envios e LEFT JOIN classificacoes c ON c.envio_id = e.id WHERE e.formato <> 'GTFS' ORDER BY e.recebido_em"
+psql_mapq "SELECT e.nome_ficheiro, e.dataset, CASE WHEN c.bloqueante THEN 'REJEITADO' ELSE c.selo END AS selo, c.pontuacao FROM envios e LEFT JOIN classificacoes c ON c.envio_id = e.id WHERE e.formato <> 'GTFS' OR e.nome_ficheiro LIKE 'guimaraes-%' OR e.nome_ficheiro LIKE 'famalicao-%' OR e.nome_ficheiro LIKE 'cim-ave-%' OR e.nome_ficheiro LIKE 'cim-cavado-%' OR e.nome_ficheiro LIKE 'barcelos-%' OR e.nome_ficheiro LIKE 'braga-%' ORDER BY e.recebido_em"
 psql_mapq "SELECT dataset, fonte, formato, selo, pontuacao FROM catalogo ORDER BY fonte, dataset"
 
 titulo "UC4.3, UC6.2, UC7.2 Evolução de um dataset: os envios da Rede de Braga, por ordem"
@@ -165,8 +175,8 @@ titulo "O que chegou ao Portal MAP (simulado): versões e metadados (selo, pontu
 if command -v jq >/dev/null; then curl -s "$CKAN/simulador/publicados" | jq '.datasets'; else
   curl -s "$CKAN/simulador/publicados" | grep -o '"dataset":"[^"]*","pedido":{"extras":\[[^]]*\]' ; fi
 
-titulo "Alertas (UC5.1) e avisos enviados aos publicadores (UC5.2)"
-psql_mapq "SELECT id, dataset, tipo, gravidade, ocorrencias, left(motivo, 60) AS motivo FROM alertas ORDER BY id"
+titulo "Alertas (UC5.1), por resolver ou resolvidos (UC7.3), e avisos enviados aos publicadores (UC5.2)"
+psql_mapq "SELECT id, dataset, tipo, gravidade, ocorrencias, estado, left(resolvido_por, 8) AS resolvido_por, left(motivo, 50) AS motivo FROM alertas ORDER BY id"
 psql_mapq "SELECT a.tipo, v.canal, v.destinatario, left(v.texto, 70) AS texto FROM avisos v JOIN alertas a ON a.id = v.alerta_id ORDER BY v.id"
 
 titulo "UC11.3 Regras de qualidade: o que o ecrã de configuração pede ao servidor (versão ativa, simulação, guardar)"

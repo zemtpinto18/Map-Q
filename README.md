@@ -28,7 +28,14 @@ Para ver a elasticidade (DC9), com mais réplicas do nó de validação:
 
 ```bash
 docker compose up -d --scale validacao=4     # até 10 (os tópicos têm 12 partições)
-./carga.sh 200 20                  # 200 envios, 20 de cada vez; mostra os tempos de resposta
+./carga.sh 200 20                  # 200 envios por 10 datasets, 20 de cada vez: tempos de resposta e de processamento
+```
+
+Para a resiliência e as medições do relatório (secção 8):
+
+```bash
+./resiliencia.sh 100 10            # para uma réplica de validação e um broker durante a carga; nenhum envio se perde
+./medicoes.sh                      # depois do demo.sh: tempo de validação por ficheiro (RNF07) e até ao aviso (RNF08)
 ```
 
 Se o computador tiver pouca memória, pode correr com uma réplica de cada nó:
@@ -46,6 +53,7 @@ Sem Docker, com Kafka e PostgreSQL já a correr: `mvn package` e depois `java -j
 |----------------------------------|----------------------------------|----------------------|----------|
 | Balanceador de carga (HAProxy)   | `balanceador`                    | `haproxy/haproxy.cfg`| 1        |
 | Servidor web                     | `web`                            | `web.jar`            | 2        |
+| Nó de consulta e administração   | dentro de `web`                  | `web.jar`            | (as do web) |
 | Nó de receção (JVM + Apache Camel) | `rececao`                      | `rececao.jar`        | 2        |
 | Nó de validação (JVM + Apache Camel) | `validacao`                  | `validacao.jar`      | 2 (até 10)|
 | Nó de publicação                 | `publicacao`                     | `publicacao.jar`     | 2        |
@@ -75,12 +83,21 @@ M2, a mensagem avisar(alerta) é assíncrona dentro do nó de alertas (fila `sed
 | Falhas Importantes                     | `gtfs/fraco-falhas-importantes.zip` | Publicado com selo Fraco, sem NAP; publicador avisado | RN04, RN06       |
 | Só Avisos                              | `gtfs/aceitavel-so-avisos.zip` | Selo Aceitável, indicado para o NAP                    | RN03, RN06           |
 | Calendário expirado                    | `gtfs/desatualizado-calendario-expirado.zip` | Publicado com selo Desatualizado, sem NAP, com aviso       | RN01, RN06           |
-| Dataset sem licença (Rede Guimabus)    | `gtfs/bom-tudo-certo.zip`  | Falha Importante F06; selo Fraco                           | RN07                 |
+| Dataset sem licença (Ciclovias de Famalicão, como no portal) | `geojson/ciclovias-famalicao.geojson` | Falha Importante F06; selo Fraco | RN07                 |
 | Portal MAP em baixo                    | `gtfs/bom-tudo-certo.zip`  | "a aguardar publicação"; publicado quando o portal volta   | S3, DC7, RNF05, RNF19 |
 | Só os metadados falham                 | `gtfs/bom-tudo-certo.zip`  | "a aguardar metadados"; publicado quando voltam            | UC2.6.2 3a           |
 | Mensagem estragada no tópico `envios`  | —                          | Vai para `rejeitados`; o envio seguinte passa normalmente  | RNF19, DC6           |
 | Fonte não registada, formato estranho  | —                          | 401 e 415, e a tentativa fica registada                    | UC1.2 2a, UC1.3 2a, RFT03 |
-| CSV de uma fonte sem dataset CSV (CIM do Cávado) | `csv/bom-tudo-certo.csv` | 422 à entrada; o selo do `cim-cavado-rede-tp` não muda | RFT03                |
+| CSV de uma fonte sem dataset CSV (CIM do Cávado) | `csv/bom-tudo-certo.csv` | 422 à entrada; o selo do `cim-cavado-lote1` não muda | RFT03                |
+| Fonte com dois datasets GTFS, sem dizer qual (CIM do Cávado) | `gtfs/bom-tudo-certo.zip` | 422: a receção pede o `X-Dataset` | UC1.1 3a |
+| Dados reais: Rede Guimabus             | `reais/guimaraes-guimabus.zip` | Selo Bom, 100 (até 24/12/2026; depois aviso A02 e, após 31/12, Desatualizado) | calibração |
+| Dados reais: Contadores de Guimarães   | `reais/guimaraes-contadores.csv` | Selo Fraco, 68: coluna repetida (S08) e 13 colunas sem dados (S11) | calibração |
+| Dados reais: Ciclovias de Famalicão    | `reais/famalicao-ciclovias.geojson` | Selo Fraco, 68: sem licença no portal (F06) | RN07, calibração |
+| Dados reais: Rede da CIM do Ave        | `reais/cim-ave-rede-tp.zip` | Selo Fraco, 68: 9 troços a velocidade impossível (V07); 4674 paragens sem viagens (K09) | calibração |
+| Dados reais: Rede TUBA de Barcelos     | `reais/barcelos-rede-tp.zip` | Selo Aceitável, 89: paragens sem viagens (K09) | calibração |
+| Dados reais: Rede TUB de Braga         | `reais/braga-tub.zip` | Selo Desatualizado, 35: o calendário acabou a 12/10/2026 (A01); também V07, K09 e F03 | RN01, calibração |
+| Dados reais: suportes de bicicletas de Braga | `reais/braga-estacionamento-bicicletas.geojson` | Selo Aceitável, 89: elementos sem identificador nem nome (G05) e identificadores repetidos (G08) | calibração |
+| Dados reais: CIM do Cávado, lotes 1 e 2 | `reais/cim-cavado-lote1.zip`, `reais/cim-cavado-lote2.zip` | Selo Aceitável, 89: paragens sem viagens (K09) | calibração |
 | GeoJSON, CSV e KML                     | os 5 casos de `geojson/`, `csv/` e `kml/` | Rota própria de cada formato, com as cinco verificações; os mesmos selos que no GTFS | DC3, UC2.1 a UC2.5 |
 
 Os ficheiros de exemplo estão em `exemplos/`, uma subpasta por formato, com os mesmos cinco casos (Bom, Aceitável,
@@ -95,11 +112,11 @@ de exemplo são inventados para a demonstração.
 | Fonte (`X-Fonte`, chave `demo-<fonte>`) | Datasets |
 |-----------------------------------------|----------|
 | Câmara Municipal de Braga (`cm-braga`)  | Rede de Transporte Público (GTFS, horários dos TUB) · Pontos de Carregamento Elétrico (KML) · Parques de Estacionamento (GeoJSON) |
-| Câmara Municipal de Guimarães (`cm-guimaraes`) | Rede de Transporte Público Guimabus (GTFS, sem licença, para a RN07) · Contadores de Mobilidade (CSV) |
+| Câmara Municipal de Guimarães (`cm-guimaraes`) | Rede de Transporte Público Guimabus (GTFS, CC BY) · Contadores de Mobilidade (CSV, CC BY-NC 2.0) |
 | Câmara Municipal de Barcelos (`cm-barcelos`) | Rede de Transporte Público (GTFS) |
-| Câmara Municipal de V. N. de Famalicão (`cm-famalicao`) | Ciclovias (GeoJSON) |
+| Câmara Municipal de V. N. de Famalicão (`cm-famalicao`) | Ciclovias (GeoJSON, sem licença no portal: caso real da RN07) |
 | CIM do Ave (`cim-ave`)                  | Rede de Transporte Público (GTFS) |
-| CIM do Cávado (`cim-cavado`)            | Rede de Transporte Público (GTFS) |
+| CIM do Cávado (`cim-cavado`)            | Rede de Transporte Público, Lote 1 (GTFS, Mov Cávado) · Lote 2 (GTFS, Transdev & Avic) |
 
 **Escolher o dataset.** No ecrã, o publicador escolhe a fonte e, dentro dela, o dataset a atualizar; cada dataset
 recebe ficheiros de um só formato. Pela API, o dataset vai no cabeçalho `X-Dataset` (por exemplo
@@ -168,9 +185,9 @@ Gravidades como no M1 (Tabela 26): **Bloqueante** (B), **Importante** (I) e **Av
 | Dimensão     | Regras                                                                                           |
 |--------------|--------------------------------------------------------------------------------------------------|
 | Completude   | C01 ZIP ilegível (B) · C02 ficheiro obrigatório em falta (B) · C03 sem calendário (B) · C04 coluna obrigatória em falta (B) · C05 valor obrigatório vazio (I) · C06 ficheiro sem dados (B) |
-| Valores      | V01 coordenadas inválidas (I) · V02 paragem fora do território do Pentágono Urbano (I) · V03 route_type inválido (I) · V04 hora inválida (I) · V05 data inválida (I) · V06 stop_sequence não inteiro (I) |
+| Valores      | V01 coordenadas inválidas (I) · V02 paragem longe do território do Pentágono Urbano, a mais de cerca de 50 km (I) · V03 route_type inválido (I) · V04 hora inválida (I) · V05 data inválida (I) · V06 stop_sequence não inteiro (I) · V07 velocidade impossível entre paragens seguidas, mais de 150 km/h (I) |
 | Atualidade   | A01 calendário expirado (I; RN01, selo Desatualizado) · A02 expira em 7 dias (A; RN10, aviso preventivo ao publicador) · A03 validade indeterminada (I) |
-| Consistência | K01 linha inexistente · K02 serviço sem calendário · K03 viagem inexistente · K04 paragem inexistente · K07 partida antes da chegada (I) · K05 viagem sem horários · K06 identificador repetido · K08 horário repetido (A) |
+| Consistência | K01 linha inexistente · K02 serviço sem calendário · K03 viagem inexistente · K04 paragem inexistente · K07 partida antes da chegada (I) · K05 viagem sem horários · K06 identificador repetido · K08 horário repetido (A) · K09 paragens sem viagens (A) |
 | Conformidade | F01 fuso horário inválido · F02 URL inválido · F04 falta agency_id com vários operadores · F05 linha sem nome · F06 dataset sem licença, RN07 (I) · F03 sem feed_info.txt (A) |
 | Processamento | P01 não foi possível validar o ficheiro · P02 ficheiro demasiado grande para validar (B) |
 
@@ -183,8 +200,8 @@ Sem essa data não há falha, porque estes formatos não a exigem.
 
 | Dimensão     | GeoJSON (RFC 7946)                                   | CSV (RFC 4180)                                       | KML (OGC KML 2.2)                                   |
 |--------------|------------------------------------------------------|------------------------------------------------------|-----------------------------------------------------|
-| Completude   | G01 não é JSON (B) · G03 sem elementos (B) · G04 elemento sem geometria (I) · G05 sem identificador nem nome (A) | S01 sem dados (B) · S03 valor em falta (I) | M01 não é XML (B) · M02 sem Placemark (B) · M03 sem geometria (I) · M04 sem nome (A) |
-| Valores      | G06 coordenadas inválidas (I) · G07 fora do território (I) | S04 hora inválida (I) · S05 coordenadas inválidas (I) · S06 texto numa coluna numérica (I) · S10 fora do território (I) | M05 coordenadas inválidas (I) · M06 fora do território (I) |
+| Completude   | G01 não é JSON (B) · G03 sem elementos (B) · G04 elemento sem geometria (I) · G05 sem identificador nem nome (A) | S01 sem dados (B) · S03 valor em falta (I) · S11 coluna sem dados em nenhuma linha (A) | M01 não é XML (B) · M02 sem Placemark (B) · M03 sem geometria (I) · M04 sem nome (A) |
+| Valores      | G06 coordenadas inválidas (I) · G07 longe do território (I) | S04 hora inválida (I) · S05 coordenadas inválidas (I) · S06 texto numa coluna numérica (I) · S10 longe do território (I) | M05 coordenadas inválidas (I) · M06 longe do território (I) |
 | Atualidade   | A01, A02                                             | A01, A02                                             | A01, A02                                            |
 | Consistência | G08 identificador repetido (A) · G09 elemento repetido (A) | S02 número de colunas diferente do cabeçalho (I) · S07 linha repetida (A) | M07 identificador repetido (A) · M10 elemento repetido (A) |
 | Conformidade | G02 não é FeatureCollection (B) · G10 geometria desconhecida (I) · G11 elemento que não é Feature (I) · G12 membro `crs` (A) | S08 coluna sem nome ou repetida (I) · S09 não está em UTF-8 (I) | M08 a raiz não é `<kml>` (B) · M09 sem o espaço de nomes do KML 2.2 (I) |
@@ -233,6 +250,25 @@ autoridades pela pontuação média dos seus datasets, com a % de envios sem fal
 correção e a evolução face ao período anterior; e uma tabela das autoridades em cada vertical, com "sem dados
 publicados" onde não há datasets. Os dados vêm de `GET /api/autoridades?dias=30` (`dias=0`: todo o histórico).
 
+**Avaliar um ficheiro sem o sistema a correr (`ferramentas/Avaliar.java`).** Faz a validação (F3) e a
+classificação (F4) de um ficheiro, com as regras por omissão, e mostra o selo, a pontuação, a nota de cada dimensão
+e as falhas. Serve para experimentar ficheiros reais do portal MAP (ver `docs/ALTERACOES_M3.md`, secção 5).
+Precisa de Java 21 e Maven:
+
+```
+mvn -q package
+java -cp "target/classes;target/lib/*" ferramentas/Avaliar.java GTFS ficheiro.zip
+java -cp "target/classes;target/lib/*" ferramentas/Avaliar.java CSV ficheiro.csv semLicenca 2026-12-11
+```
+
+(no Git Bash/Windows o separador é `;`; em Linux/macOS é `:`). `semLicenca` junta a falha F06; a data é a do dia
+da validação.
+
+**Filtros e alertas no painel (UC7.1, UC7.3).** Por cima dos selos atuais, os filtros de autoridade, vertical e
+selo aplicam-se aos selos, aos envios recentes e aos alertas. O cartão **Alertas** separa os alertas por resolver dos
+resolvidos: um alerta fica resolvido quando chega um envio Bom ou Aceitável do mesmo dataset (ou, no aviso de
+validade a expirar, um envio com a validade em dia). Os dados vêm de `GET /api/alertas`.
+
 **Relatório por operador (UC8.1, UC8.2).** No ecrã Autoridades, o botão **Relatório** de cada autoridade abre o
 relatório de qualidade desse operador no período escolhido: a pontuação e a sua evolução, os envios rejeitados, as
 falhas de transmissão, as falhas mais frequentes, os alertas e os tempos de correção. **Guardar em PDF** abre a
@@ -246,8 +282,11 @@ impressão do browser (escolher "Guardar como PDF") e regista a exportação. Os
 - As ligações são HTTP e não HTTPS (não há certificados numa demonstração local).
 - O Portal MAP é um simulador da API do CKAN (`ckan/RotasCkanSimulado.java`) e o email é simulado
   (fica no registo e na tabela `avisos`, e aparece na interface).
-- Só o cenário C1. O nó de consulta e administração e o nó de tarefas periódicas são de outros cenários e
-  ficam de fora; os tópicos que usam já são criados. Por isso o escalamento de alertas (UC5.3) e o alerta de
+- O nó de consulta e administração não é um nó à parte: os seus componentes (o gerador de relatórios, UC8, e o
+  gestor de regras de qualidade, UC11) correm no servidor web, porque têm pouca carga e nenhum prazo apertado.
+  O gestor de contas (UC12) não foi implementado: as fontes e os gestores entram com chaves fixas (`demo-<id>`).
+- Só o cenário C1. O nó de tarefas periódicas é de outros cenários e fica de fora; os tópicos que usa já são
+  criados. Por isso o escalamento de alertas (UC5.3) e o alerta de
   dataset sem envios há 30 dias (RN08) não estão implementados; a RN08 entra só na regularidade da pontuação.
 - O tipo de dataset (UC1.3, passo 3) não muda as regras: há um só conjunto de regras ativo para todos.
 - Cada fonte tem os seus datasets, um por formato, registados com a fonte (tabela `catalogo`); um ficheiro

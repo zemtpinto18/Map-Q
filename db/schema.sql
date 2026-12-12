@@ -142,10 +142,13 @@ CREATE TABLE alertas (
     gravidade            TEXT,
     chave                TEXT NOT NULL,           -- identifica "o mesmo problema"
     motivo               TEXT,
-    estado               TEXT NOT NULL DEFAULT 'aberto',
+    estado               TEXT NOT NULL DEFAULT 'aberto',   -- aberto ou resolvido (UC7.3)
     ocorrencias          INT NOT NULL DEFAULT 1,
     criado_em            TIMESTAMPTZ NOT NULL DEFAULT now(),
-    ultima_ocorrencia_em TIMESTAMPTZ NOT NULL DEFAULT now()
+    ultima_ocorrencia_em TIMESTAMPTZ NOT NULL DEFAULT now(),
+    resolvido_em         TIMESTAMPTZ,             -- quando chegou o envio que resolveu o problema
+    resolvido_por        TEXT,                    -- esse envio (Bom ou Aceitável; na RN10, com a validade em dia)
+    escalado             BOOLEAN NOT NULL DEFAULT FALSE  -- UC5.3 (escalamento), fora deste cenário
 );
 CREATE INDEX alertas_abertos ON alertas (dataset, chave) WHERE estado = 'aberto';
 
@@ -198,17 +201,23 @@ INSERT INTO fontes (id, nome, chave_sha256, contacto) VALUES
     ('cim-cavado',   'CIM do Cávado',                                encode(sha256('demo-cim-cavado'::bytea), 'hex'),   'dados@cim-cavado.exemplo.pt');
 
 -- datasets de cada fonte (registados com a fonte, {UC12.3.d}): alguns dos que estas organizações publicam no MAP,
--- cada um num formato; a Rede Guimabus não tem licença, para mostrar a RN07
+-- cada um num formato; as ciclovias de Famalicão não têm licença (caso real da RN07)
+-- A rede da CIM do Cávado está dividida em dois lotes de concessão, com operadores e ficheiros GTFS próprios: dois
+-- datasets do mesmo formato na mesma fonte (o publicador escolhe o dataset, X-Dataset).
+-- Licenças: são as do portal MAP, confirmadas com os dados reais (as ciclovias de Famalicão não têm licença no
+-- portal, o caso real da RN07). Só a dos pontos de carregamento de Braga é um valor da demonstração: o ficheiro
+-- KML do portal não se conseguiu descarregar.
 INSERT INTO catalogo (dataset, fonte, formato, nome, licenca, vertical) VALUES
-    ('braga-rede-tp',         'cm-braga',     'GTFS',    'Rede de Transporte Público de Braga',         'CC-BY-4.0', 'TRANSPORTE'),
+    ('braga-rede-tp',         'cm-braga',     'GTFS',    'Rede de Transporte Público de Braga',         'CC-BY', 'TRANSPORTE'),
     ('braga-carregamento',    'cm-braga',     'KML',     'Pontos de Carregamento Elétrico de Braga',    'CC-BY-4.0', 'MOBILIDADE_ELETRICA'),
-    ('braga-estacionamento',  'cm-braga',     'GEOJSON', 'Parques de Estacionamento de Braga',          'CC-BY-4.0', 'ESTACIONAMENTO'),
-    ('guimaraes-guimabus',    'cm-guimaraes', 'GTFS',    'Rede de Transporte Público Guimabus',         NULL, 'TRANSPORTE'),
-    ('guimaraes-contadores',  'cm-guimaraes', 'CSV',     'Contadores de Mobilidade de Guimarães',       'CC-BY-4.0', 'MONITORIZACAO'),
-    ('barcelos-rede-tp',      'cm-barcelos',  'GTFS',    'Rede de Transporte Público de Barcelos',      'CC-BY-4.0', 'TRANSPORTE'),
-    ('famalicao-ciclovias',   'cm-famalicao', 'GEOJSON', 'Ciclovias de Vila Nova de Famalicão',         'CC-BY-4.0', 'MOBILIDADE_SUAVE'),
-    ('cim-ave-rede-tp',       'cim-ave',      'GTFS',    'Rede de Transporte Público CIM do Ave',       'CC-BY-4.0', 'TRANSPORTE'),
-    ('cim-cavado-rede-tp',    'cim-cavado',   'GTFS',    'Rede de Transporte Público CIM do Cávado',    'CC-BY-4.0', 'TRANSPORTE');
+    ('braga-estacionamento',  'cm-braga',     'GEOJSON', 'Estacionamento de Braga',                     'CC-BY', 'ESTACIONAMENTO'),
+    ('guimaraes-guimabus',    'cm-guimaraes', 'GTFS',    'Rede de Transporte Público Guimabus',         'CC-BY', 'TRANSPORTE'),
+    ('guimaraes-contadores',  'cm-guimaraes', 'CSV',     'Contadores de Mobilidade de Guimarães',       'CC-BY-NC-2.0', 'MONITORIZACAO'),
+    ('barcelos-rede-tp',      'cm-barcelos',  'GTFS',    'Rede de Transporte Público de Barcelos',      'CC-BY', 'TRANSPORTE'),
+    ('famalicao-ciclovias',   'cm-famalicao', 'GEOJSON', 'Ciclovias de Vila Nova de Famalicão',         NULL, 'MOBILIDADE_SUAVE'),
+    ('cim-ave-rede-tp',       'cim-ave',      'GTFS',    'Rede de Transporte Público CIM do Ave',       'CC-BY', 'TRANSPORTE'),
+    ('cim-cavado-lote1',      'cim-cavado',   'GTFS',    'Rede CIM do Cávado – Lote 1 (Mov Cávado)',   'CC-BY', 'TRANSPORTE'),
+    ('cim-cavado-lote2',      'cim-cavado',   'GTFS',    'Rede CIM do Cávado – Lote 2 (Transdev & Avic)', 'CC-BY', 'TRANSPORTE');
 
 -- {UC8.1.d} Relatórios gerados por operador e período (UC8.1, passo 4), com o conteúdo tal como foi mostrado
 CREATE TABLE relatorios (

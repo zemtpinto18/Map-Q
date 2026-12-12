@@ -77,7 +77,7 @@ public final class Mensagens {
         }
     }
 
-    /** Tópico falhas: F3, F4 (e o Monitor, no C2) → F6 Gerar alerta (DC6). */
+    /** Tópico falhas: F4 Classificar → F6 Gerar alerta (DC6). No C2 também F3 e o Monitor (M2, Tabela 34). */
     public record FalhaDeQualidade(String tipo, int versao, String id, String fonte, String dataset, String problema,
                                    String motivo, boolean bloqueante, String selo, String detetadaEm) implements Mensagem {
 

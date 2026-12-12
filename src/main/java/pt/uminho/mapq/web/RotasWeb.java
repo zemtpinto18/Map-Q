@@ -104,15 +104,18 @@ public class RotasWeb extends RouteBuilder {
                 });
         from("platform-http:/api/fontes?httpMethodRestrict=GET").routeId("listar-fontes")
                 .process(e -> Json.responder(e, 200, bd.listarFontes()));
+        // UC7.3 Consultar alertas ativos (e os resolvidos mais recentes)
+        from("platform-http:/api/alertas?httpMethodRestrict=GET").routeId("listar-alertas")
+                .process(e -> Json.responder(e, 200, bd.listarAlertas(30)));
         from("platform-http:/api/avisos?httpMethodRestrict=GET").routeId("listar-avisos")
                 .process(e -> Json.responder(e, 200, bd.listarAvisos(8)));
         // ficheiros de exemplo, para a demonstração com um clique
-        // (pasta exemplos/, uma subpasta por formato: gtfs, geojson, csv e kml)
+        // (pasta exemplos/, uma subpasta por formato: gtfs, geojson, csv e kml; e reais/, com dados do portal MAP)
         from("platform-http:/exemplos/{formato}/{nome}?httpMethodRestrict=GET").routeId("ficheiros-exemplo")
                 .process(e -> {
                     String formato = e.getIn().getHeader("formato", String.class);
                     String nome = e.getIn().getHeader("nome", String.class);
-                    byte[] dados = formato != null && formato.matches("gtfs|geojson|csv|kml")
+                    byte[] dados = formato != null && formato.matches("gtfs|geojson|csv|kml|reais")
                             && nome != null && nome.matches("[a-z0-9-]+\\.(zip|geojson|csv|kml)")
                             ? recursoBytes("/exemplos/" + formato + "/" + nome) : null;
                     if (dados == null) {

@@ -243,7 +243,7 @@ refinamento a explicar no relatório do M3.
 
 **3.13 Ativar ou desativar uma regra de validação (UC11.4).**
 - *Antes*: todas as regras de validação eram sempre verificadas.
-- *Agora*: o ecrã de regras tem um primeiro passo, **Regras verificadas**, com as 63 regras por formato (GTFS,
+- *Agora*: o ecrã de regras tem um primeiro passo, **Regras verificadas**, com as 66 regras por formato (GTFS,
   GeoJSON, CSV, KML), agrupadas por dimensão, com a gravidade e o número de datasets onde cada uma encontrou falhas
   no último envio. O Gestor do Pentágono desliga ou volta a ligar cada regra; a escolha entra na versão das regras
   (coluna `regras_desligadas`), com o mesmo registo e as mesmas regras de guardar do 3.12, e só vale para os envios
@@ -304,12 +304,39 @@ refinamento a explicar no relatório do M3.
   (UC8.1, passo 4), com a versão das regras usada (UC8.2, passo 2). **Guardar em PDF** regista a exportação (UC8.2,
   passo 4; RFT03) e abre a impressão do browser, com uma folha A4 só com o relatório.
 - *Simplificações*: o PDF é gerado pelo browser ("Guardar como PDF"), não pelo servidor, e não há exportação em
-  CSV. O relatório mensal automático (fluxo 1a) precisa do Temporizador, que fica fora (como o UC5.3). Um alerta
-  conta como resolvido quando chega um envio Bom ou Aceitável do mesmo dataset depois da última ocorrência.
+  CSV. O relatório mensal automático (fluxo 1a) precisa do Temporizador, que fica fora (como o UC5.3).  O estado de
+  cada alerta (por resolver ou resolvido) é o do UC7.3 (3.19).
 - *Onde*: `db/schema.sql` (tabelas `relatorios` e `exportacoes_relatorio`), `BaseDados.relatorioAutoridade`,
   `guardarRelatorio`, `registarExportacao`, `web/RotasWeb.java` (`/relatorio`,
   `GET /api/autoridades/{fonte}/relatorio?dias=30`, `POST /api/relatorios/{numero}/exportacao`),
   `web/relatorio.html`, `web/autoridades.html`.
+
+**3.18 Filtros no painel (UC7.1).**
+- *Antes*: o painel mostrava sempre todos os datasets, envios e avisos.
+- *Agora*: uma barra de filtros por cima dos selos atuais: **autoridade**, **vertical** e **selo** (Bom, Aceitável,
+  Fraco, Desatualizado). Os filtros aplicam-se aos selos, aos envios recentes e aos alertas, mostram quantos datasets
+  ficaram ("3 de 10 datasets") e ficam no endereço (`/?autoridade=cm-braga&vertical=…&selo=FRACO`), para se poder
+  voltar ou partilhar. Sem resultados, o painel diz que não há datasets para esses filtros (fluxo 4a). Os números do
+  percurso do envio (no topo) não são filtrados: dizem respeito ao pipeline.
+- *Simplificações*: autoridade e operador são o mesmo filtro, porque no nosso modelo são a mesma fonte. O filtro de
+  período está no ecrã Autoridades e no relatório (3.15, 3.17), onde há indicadores de um período; no painel, os
+  selos são sempre os atuais. O fluxo 3a (técnico fixo na sua autoridade) precisa de perfis (RFT02), que ficam fora.
+- *Onde*: `web/index.html`.
+
+**3.19 Alertas por resolver e resolvidos (UC7.3).**
+- *Antes*: os alertas ficavam sempre "abertos" e o painel só mostrava os emails enviados.
+- *Agora*: um alerta fica **resolvido** quando chega um envio que já não tem o problema: um envio Bom ou Aceitável
+  do mesmo dataset resolve os alertas de envio rejeitado, selo Fraco e selo Desatualizado; um envio com a validade em
+  dia (sem as regras A01 e A02) resolve o de validade a expirar (RN10). Fica guardado quando e por que envio
+  (colunas `resolvido_em` e `resolvido_por`), no momento em que esse envio é classificado (F4). O cartão **Alertas**
+  do painel tem os separadores Por resolver, Resolvidos e Todos; cada alerta mostra o tipo, a gravidade, o dataset e
+  a autoridade, o motivo, as ocorrências, o email enviado e há quanto tempo está aberto (a vermelho a partir de 7
+  dias); os resolvidos dizem por que envio e com que selo. Carregar num alerta abre o relatório do envio que o
+  abriu (passo 3). Sem alertas por resolver, o painel diz que não há problemas (fluxo 2a). Um problema que volta
+  depois de resolvido abre um alerta novo. O relatório por operador (3.17) usa o mesmo estado.
+- *Simplificações*: a coluna `escalado` existe, mas fica sempre falsa: o escalamento é do UC5.3, fora deste cenário.
+- *Onde*: `db/schema.sql` (tabela `alertas`), `BaseDados.resolverAlertas`/`listarAlertas`,
+  `avaliacao/RotasClassificacao.java`, `web/RotasWeb.java` (`GET /api/alertas`), `web/index.html`.
 
 ## 4. Outros
 
@@ -325,11 +352,199 @@ refinamento a explicar no relatório do M3.
 - **Testes**: novos testes para cada regra do selo, a regularidade, o NAP, a leitura do GTFS e as falhas
   passageiras e permanentes.
 
+## 5. Calibração com dados reais do portal MAP
+
+Os ficheiros de exemplo foram feitos à medida das regras. Para ver se as regras servem para dados reais, os
+datasets do catálogo da demonstração são descarregados do portal MAP, uma autoridade de cada vez, e avaliados com
+`ferramentas/Avaliar.java` (a F3 e a F4 sem Kafka nem base de dados, com as regras por omissão; ver o README).
+
+**5.1 Câmara Municipal de Guimarães (11/12/2026).**
+
+| Dataset | Ficheiro | Antes | Depois | O que se viu |
+|---|---|---|---|---|
+| Rede Guimabus (GTFS) | `xi_gmr_gtfs_complete.zip` (60 linhas, 1518 paragens, 2264 viagens, 81 mil horários) | Fraco 68 (só F06) | **Bom 100** | Feed muito limpo: todas as referências batem certo, horários por ordem, sem velocidades impossíveis, coordenadas na região. Validade até 31/12/2026 |
+| Contadores de Mobilidade (CSV) | `contadores-de-mobilidade-de-guimaraes.csv` (79 medições de um contador, um dia) | Fraco 65 (S03 ×51, S08, F06) | **Fraco 68** (S08; S11 ×13) | 13 das 35 colunas sempre vazias (campos opcionais do modelo NGSI-LD); coluna `cumulativeNumValue` repetida |
+
+Mudanças que resultaram:
+- **S11 "coluna sem dados em nenhuma linha" (Aviso, CSV, nova).** Uma coluna vazia em todas as linhas é um campo
+  opcional que não se usa: passa a dar um Aviso por coluna, em vez de uma S03 (Importante) em cada linha. A S03
+  fica para o valor em falta numa coluna que tem valores noutras linhas. Os exemplos CSV dão o mesmo resultado.
+- **S08 (coluna repetida) mantém-se Importante**: é um defeito real, que estraga a leitura do ficheiro.
+- **Licenças reais no catálogo**: Guimabus `CC-BY` e Contadores `CC-BY-NC-2.0`, como no portal. As licenças dos
+  outros datasets são valores da demonstração até serem confirmadas com os seus dados reais.
+
+Observações que não deram regras (ficam como limitações):
+- A licença dos Contadores é **não comercial** (CC BY-NC): tem licença, por isso passa a RN07, mas não é uma
+  licença aberta e limita a reutilização que um NAP pretende. A RN07 só pede que haja licença.
+- Um `numValue` negativo (-36, o contador reiniciou) e a morada guardada como dicionário Python em vez de JSON:
+  só se apanham com regras próprias de cada tipo de dataset (UC1.3), que ficam fora.
+- Num CSV de medições, a atualidade só se verifica se houver uma coluna de validade. Os Contadores não têm: a
+  atualidade fica 100 mesmo que as medições fossem antigas. A idade da medição mais recente seria o critério certo.
+- Os Contadores são atualizados de hora a hora (o portal vai buscar os dados à API da Câmara): a regularidade da
+  RN08 (30 dias) foi pensada para datasets que mudam de semanas a meses.
+- No GTFS, cada serviço do calendário tem a sua data de fim (na Guimabus, de 11/12 a 31/12). O MAP-Q usa a mais
+  tardia, o último dia com viagens: um serviço que acaba não gera aviso enquanto houver outros em vigor.
+
+**5.2 Câmara Municipal de V. N. de Famalicão (11/12/2026).**
+
+| Dataset | Ficheiro | Resultado | O que se viu |
+|---|---|---|---|
+| Ciclovias (GeoJSON) | `shapfileciclovias.geojson` (12 ciclovias, cerca de 16,6 km) | **Fraco 68** (só F06) | Geometrias válidas e na região; coordenadas com altitude 0 (permitido no RFC 7946). Das 12 propriedades, 10 estão sempre a `null` (o ficheiro veio de um shapefile, campos `ogr_*`). **Sem licença no portal** |
+
+- **A RN07 passa a ter um caso real**: as ciclovias não têm licença no portal, e o catálogo da demonstração fica
+  igual. O exemplo "Dataset sem licença" passa a ser o das ciclovias (GeoJSON), em vez de um GTFS enviado para um
+  dataset a que se tirava a licença; a CIM do Cávado volta a ter licença.
+- **Um dataset abandonado não se vê no ficheiro.** As ciclovias deixaram de ser atualizadas em 2025, mas o ficheiro
+  não tem data de validade: enviado hoje, o MAP-Q não sabe que o conteúdo é antigo. Só a RN08 (dataset sem envios há
+  mais de 30 dias), verificada periodicamente pelo Temporizador (UC4.1), o apanharia; fica fora deste cenário.
+
+**5.3 CIM do Ave (11/12/2026).**
+
+| Dataset | Ficheiro | Antes | Depois | O que se viu |
+|---|---|---|---|---|
+| Rede de Transporte Público (GTFS, Ave Mobilidade) | `gtfs_ave_v9.13_20261103-2.zip` (15 MB; 96 linhas, 2000 viagens, 8469 paragens, 78 mil horários; validado em cerca de 5 s) | Fraco 68 (V02 ×96, mostradas 51) | **Fraco 68** (V07 ×9; K09) | Referências todas certas, horas por ordem. 96 paragens fora da caixa do Minho (Mondim e Cabeceiras de Basto, Ribeira de Pena, Vila Real, Porto): linhas intermunicipais reais. 9 troços impossíveis: 39 km em 2 s entre o Terminal Rodoviário de Guimarães e uma paragem na Póvoa de Varzim (linha 9208; a paragem está provavelmente trocada). 4674 das 8466 paragens sem viagens. Calendário até 31/12/2026 |
+
+Mudanças que resultaram:
+- **V02 (e G07, S10, M06) com margem**: a caixa da região do Minho passa a ter uma margem de cerca de 50 km
+  (latitude 40,80 a 42,65; longitude -9,55 a -7,25). As linhas intermunicipais reais vão ao Porto e a Vila Real;
+  a regra continua a apanhar os erros grosseiros (coordenadas trocadas, o ponto (0,0), Lisboa). O exemplo
+  `gtfs/fraco-falhas-importantes.zip` tinha uma paragem no Porto como "fora do território": passou para Lisboa.
+- **V07 "velocidade impossível entre paragens seguidas" (Importante, GTFS, nova)**. Um *troço* é o caminho entre
+  duas paragens seguidas de uma viagem (uma viagem com 30 paragens tem 29 troços). O GTFS tem os dois dados de que a
+  regra precisa: a posição de cada paragem (`stops.txt`) e a hora a que cada viagem passa em cada paragem
+  (`stop_times.txt`). Para cada troço, a distância em linha reta entre as duas paragens a dividir pelo tempo entre as
+  duas horas dá uma velocidade mínima (na estrada o caminho é mais comprido). Acima de 150 km/h, um autocarro não lá
+  chega: a paragem está mal posicionada ou trocada, ou a hora está errada, e quem planeia a viagem vê horários
+  absurdos. Exemplo real (viagem `9208_V1_0_12_0750`):
+
+  | Paragem (seq.) | Hora | Posição |
+  |---|---|---|
+  | Guimarães, Terminal Rodoviário, Cais 2 (20) | 08:30:00 | 41,4413; -8,3021 |
+  | Avenida Repatriamento dos Poveiros, Póvoa de Varzim (21) | 08:30:02 | 41,3884; -8,7698 |
+
+  39,4 km em 2 segundos, cerca de 71 000 km/h: a viagem segue de Guimarães e a segunda paragem é, quase de certeza,
+  outra (um código trocado). O mesmo salto repete-se em 9 viagens da linha 9208.
+
+  *O tempo conta no mínimo 1 minuto.* Muitos operadores só têm horas exatas nas paragens principais e calculam as
+  outras (interpolação), com segundos que não correspondem à realidade: por exemplo, Prazins Sta. Eufémia às
+  17:48:00 e Lage às 17:48:08, 0,51 km em 8 s, dariam 228 km/h, quando o autocarro demora cerca de um minuto. Sem o
+  mínimo, o Ave dava 193 troços acima de 150 km/h, quase todos assim; com o mínimo de 1 minuto, Lage dá 31 km/h e o
+  salto para a Póvoa de Varzim continua a dar cerca de 2 360 km/h: ficam só os 9 erros reais. O validador oficial do
+  GTFS tem uma verificação parecida (como aviso); aqui é Importante, pelo efeito nos horários.
+- **K09 "paragens sem viagens" (Aviso, GTFS, nova)**: um só aviso por ficheiro, com o total e alguns exemplos.
+- **Ficheiros grandes recusados com 413.** O servidor HTTP do Camel tem um limite próprio para o corpo dos pedidos,
+  mais baixo do que os 100 MB do MAP-Q (UC1.1, fluxo 4b): o GTFS da CIM do Ave (15 MB) era recusado antes de chegar
+  à receção. Os nós passam a configurar esse limite com o do MAP-Q (`camel.server.maxBodySize`, em
+  `comum/Arranque.java`); os ficheiros grandes demais são recusados pela receção, com a mensagem dela. O painel
+  passou também a mostrar o carregamento dos exemplos e os erros de envio que antes ficavam em silêncio.
+- **Validação mais rápida.** No sistema, o GTFS do Ave levava 13 s a validar (bem dentro do RNF07, 5 minutos para
+  50 MB), porque o leitor guardava em memória todos os ficheiros do ZIP, incluindo o `shapes.txt` (49 MB, mais de um
+  milhão de linhas), as tarifas e o `transfers_ami.txt`, que nenhuma regra usa. Agora só lê os oito ficheiros que as
+  regras usam; os outros só se descomprimem para contar o tamanho (limite contra ZIPs que rebentam). Com a ferramenta
+  de avaliação, de 4,2 s para 1,4 s, com os mesmos resultados (`gtfs/FeedGtfs.java`).
+- Licença real no catálogo: CC BY. A Guimabus e os ficheiros de exemplo dão o mesmo resultado que antes.
+
+**5.4 CIM do Cávado (11/12/2026).** O portal tem dois GTFS para 2026, que são **complementares**: a rede está dividida
+em dois lotes de concessão, cada um com o seu operador.
+
+| Dataset | Ficheiro | Resultado | O que se viu |
+|---|---|---|---|
+| Lote 1 (Mov Cávado) | `gtfs_cav_9.4.2_20251120_l1.zip` (2,3 MB; 28 linhas, 559 viagens, 22 mil horários) | **Aceitável 89** (K09) | Sem referências partidas, velocidades impossíveis nem paragens longe da região |
+| Lote 2 (Transdev & Avic Cávado) | `gtfs_cav_v9.4.1_20251120_l2.zip` (4,8 MB; 49 linhas, 678 viagens, 25 mil horários) | **Aceitável 89** (K09) | Igual |
+
+- Os dois ficheiros não partilham linhas nem viagens; a base de paragens (8415), os calendários, as tarifas e os
+  transbordos são iguais nos dois (uma base regional comum, quase igual à do Ave: daí o aviso K09, mais de 80 % das
+  paragens sem viagens em cada lote). Validade: 01/12/2025 a 31/12/2026.
+- **Dois datasets na mesma fonte, do mesmo formato** (`cim-cavado-lote1` e `cim-cavado-lote2`), em vez de juntar os
+  ficheiros (o que obrigava a alterar os dados reais). É o caso para que serve a escolha do dataset (3.16): no
+  envio, a CIM do Cávado mostra os dois lotes; sem `X-Dataset`, a receção recusa (422), porque não sabe qual é. O
+  catálogo passa a ter 10 datasets. Licença real: CC BY nos dois.
+
+**5.5 Câmara Municipal de Barcelos (11/12/2026).**
+
+| Dataset | Ficheiro | Resultado | O que se viu |
+|---|---|---|---|
+| Rede de Transporte Público (GTFS, TUBA) | `11_gtfs_bcl_v4.4.1_20251120-tuba.zip` (6,9 MB; 60 linhas, 747 viagens, 29 mil horários) | **Aceitável 89** (K09) | Sem referências partidas, velocidades impossíveis nem paragens longe da região. A base de paragens, os calendários e as tarifas são os mesmos ficheiros da CIM do Cávado (a mesma base regional): 6781 das 8412 paragens sem viagens. Validade: 01/12/2025 a 31/12/2026 |
+
+Não resultou nenhuma mudança nas regras. Licença real: CC BY.
+
+**5.6 Câmara Municipal de Braga: estacionamento (11/12/2026).** No portal, o dataset de estacionamento de Braga tem
+12 recursos (suportes de bicicletas, lugares de estacionamento, lugares para cargas e descargas, motociclos, pessoas
+com deficiência, privativos, reservados, zonas e escalões…). Só 3 estão em GeoJSON; os outros só existem como ZIP
+com um **Shapefile**.
+
+| Recurso | Ficheiro | Resultado | O que se viu |
+|---|---|---|---|
+| Suportes de estacionamento de bicicletas (GeoJSON) | `suportes_estacion_bicicletas.geojson` (103 pontos) | **Aceitável 89** (G05, G08) | Coordenadas válidas e na região. Mistura suportes existentes (com código `PB0xx`, rua e freguesia) com 43 locais **planeados** ("Planeado - Fase 1/2"), quase sem atributos. A propriedade `id` está a `null` em 83 elementos e repete-se nos outros (1, 2, 3, 6 e 7 aparecem duas vezes: duas numerações). Última atualização: 2021 |
+| Lugares de estacionamento (ZIP, Shapefile) | `lugares_estacionamento.zip` (2489 lugares, polígonos) | não avaliado | Formato que o MAP-Q não recebe (ver abaixo) |
+
+- **Erro do validador corrigido (G05 e G08).** Um `id` a `null` contava como o identificador "null": os 83
+  elementos sem id davam 82 falhas G08 ("o identificador null aparece repetido") e nenhum G05. Agora um `id` a
+  `null` ou vazio não conta como identificador: os 5 ids realmente repetidos dão G08 e os elementos sem id nem nome
+  dão G05 (Aviso). O resultado do selo não mudou (Aceitável), mas o relatório passou a dizer o que está mal.
+- **Shapefile.** É o formato clássico dos SIG (Esri): um conjunto de ficheiros com o mesmo nome — `.shp` (as
+  geometrias), `.shx` (o índice das geometrias), `.dbf` (a tabela de atributos, em dBase), `.prj` (o sistema de
+  coordenadas), `.cpg` (a codificação do texto) e, neste ZIP, também `.qix` e `.qpj` (índice espacial e projeção do
+  QGIS) e um `.dbf~` (cópia de segurança, lixo). O ZIP de Braga tem 2489 lugares como polígonos, com o código do
+  lugar, o tipo, a rua, a freguesia e a data de atualização (2016–2017); um código repete-se (`LE000589`) e as
+  colunas `id` e `Foto` estão sempre vazias. As coordenadas estão no sistema **Datum 73 / Hayford-Gauss IPCC**
+  (antigo sistema português, em metros), não em latitude e longitude (WGS84). O MAP-Q não recebe Shapefile (o M1
+  fixa GTFS, GeoJSON, CSV e KML): validá-lo pedia um leitor de dBase e de geometrias e a conversão de coordenadas
+  para WGS84. Fica como limitação; o envio de um destes ZIP é recusado à entrada (formato não aceite).
+- **Um dataset, muitos recursos.** No MAP-Q cada envio é um ficheiro de um dataset; no portal, um dataset pode ter
+  vários recursos. Para o estacionamento de Braga, cada recurso teria de ser um dataset próprio no catálogo (como
+  os dois lotes da CIM do Cávado), ou o publicador escolheria qual enviar. Na demonstração, o dataset
+  `braga-estacionamento` (agora "Estacionamento de Braga", licença real CC BY) recebe os suportes de bicicletas.
+
+**5.7 Câmara Municipal de Braga: pontos de carregamento e KML (11/12/2026).** O recurso KML dos pontos de
+carregamento elétrico não se conseguiu descarregar do portal. O único outro KML de Braga no MAP está no dataset da
+Rede de Transporte Público (`geoeub.kml`):
+
+| Recurso | Ficheiro | Resultado | O que se viu |
+|---|---|---|---|
+| KML do dataset Rede de Transporte Público de Braga | `geoeub.kml` (63 linhas) | **Bom 100** | Não é uma rede de transportes: são 63 troços de ruas do centro (Av. Central, Praça do Município, Campo das Hortas, Rua dos Chãos…), cada um só com o nome e o traçado (`LineString`), sem descrição nem atributos. Os nomes têm o estilo de um regulamento ("desde a Praça… até à Rua…"), o que sugere as ruas de estacionamento tarifado; o ficheiro não o diz |
+
+- **O que é um KML.** Formato XML do Google Earth para desenhar elementos num mapa: cada `Placemark` tem um nome, um
+  estilo e uma geometria (ponto, linha ou área). Ao contrário do GTFS, não tem paragens, linhas, horários nem
+  calendário, por isso este ficheiro não substitui o GTFS da rede.
+- **Dois limites do MAP-Q que este ficheiro mostra.** (1) O MAP-Q avalia a qualidade do ficheiro, não se o
+  conteúdo corresponde ao dataset: um ficheiro bem formado no dataset errado recebe Bom. (2) O validador de KML
+  verifica geometria, coordenadas, região e nome; a falta de descrição e de atributos não é penalizada.
+- **Na demonstração.** `braga-carregamento` continua com os KML de demonstração (`exemplos/kml/`). Para que o
+  grupo "Reais" do painel tenha um exemplo de cada formato, inclui o `fraco-falhas-importantes.kml`, identificado
+  como **não real** (Fraco, 67: posto em Lisboa, M06; posto sem geometria, M03). O `geoeub.kml` não foi
+  acrescentado aos exemplos.
+
+**5.8 Câmara Municipal de Braga: Rede TUB (11/12/2026).** GTFS dos Transportes Urbanos de Braga
+(`tub_2026_1.zip`, 1,8 MB; 80 linhas, 3645 viagens, 1999 paragens; licença CC BY). É o único dado real que dá
+**Desatualizado**, o que mostra a RN01 com um caso verdadeiro.
+
+| Regra | Gravidade | O que se viu |
+|---|---|---|
+| A01 | Importante | Todos os serviços do `calendar.txt` vão de 11/05/2026 a **12/10/2026**. A 11/12/2026 o feed tem dois meses de atraso: o portal ainda não tem o horário seguinte. Selo **Desatualizado, 35** (faixa 20–39) |
+| V07 | Importante | 2 viagens da linha 501 (501_18 e 501_19): Monte Soeiro → Estádio, 2,9 km em 65 s (cerca de 160 km/h). Todas as paragens desta viagem estão separadas por exatamente 65 s: as horas foram **interpoladas** (repartidas por igual) e não refletem o tempo real. Num troço longo e sem paragens isso dá uma velocidade impossível. É o mesmo tipo de problema da CIM do Ave (5.3) |
+| K09 | Aviso | 114 de 1999 paragens não são usadas por nenhuma viagem |
+| F03 | Aviso | Falta o `feed_info.txt` (publicador, versão e validade do feed) |
+
+- **Exceções antigas no calendário.** O `calendar_dates.txt` só tem exceções (feriados) de 2012 a 2019, todas
+  fora do período de validade; não há feriados de 2026. O MAP-Q não tem regra para isto (as exceções são
+  opcionais e válidas). Fica registado como observação.
+- **Ficheiros não lidos.** O feed tem `shapes.txt` (3,4 MB, o traçado das linhas) e as tarifas
+  (`fare_attributes.txt`, `fare_rules.txt`), que o MAP-Q não verifica (ver 5.3).
+- **Na demonstração.** `braga-rede-tp` passa a ter a licença real (CC BY). O ficheiro está em
+  `exemplos/reais/braga-tub.zip`, no grupo "Reais" do painel e no `demo.sh`, enviado depois dos exemplos de Braga:
+  o último selo do dataset fica Desatualizado.
+
 ## O que continua fora (simplificações assumidas)
 
 - Escalamento de alertas (UC5.3) e alerta de dataset sem envios há 30 dias (RN08): precisam do nó de tarefas
   periódicas, que é de outros cenários.
 - Relatório mensal automático (UC8.1, fluxo 1a) e exportação em CSV (UC8.2): o relatório é pedido pelo técnico e
   exportado em PDF pela impressão do browser.
+- Shapefile (formato dos SIG; Braga publica a maior parte do estacionamento só assim): não é um dos formatos do M1.
+- Ficheiros opcionais do GTFS (`shapes.txt`, tarifas, `frequencies.txt`, `transfers.txt` e ficheiros próprios do
+  operador): só se conta o tamanho, sem regras. As regras cobrem os dados essenciais para planear uma viagem
+  (linhas, viagens, horários, paragens e calendário); uma melhoria possível seria verificar os traçados (viagem com
+  `shape_id` inexistente; coordenadas dos traçados), lendo o `shapes.txt` ponto a ponto.
 - Regras por tipo de dataset (UC1.3, passo 3): há um só conjunto de regras ativo.
 - Email real por SMTP e HTTPS: simulados numa demonstração local.

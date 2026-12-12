@@ -80,11 +80,13 @@ public final class ValidadorGeoJson {
                 }
             }
             String nome = VerificacoesComuns.primeiroTexto(props, "nome", "name", "titulo", "title");
-            if (nome == null && !f.has("id") && !props.has("id")) {
+            // um id a null (ou vazio) não conta como identificador: dados reais de Braga têm "id": null em 83 de 103
+            // elementos, que antes contavam todos como o identificador "null" repetido (G08)
+            String id = temValor(f.get("id")) ? f.get("id").asText() : temValor(props.get("id")) ? props.get("id").asText() : null;
+            if (nome == null && id == null) {
                 c.add(Falha.aviso(Dimensao.COMPLETUDE, "G05", "", n, "O elemento " + n + " não tem identificador nem nome"));
             }
             // UC2.4: identificadores repetidos e elementos repetidos
-            String id = f.has("id") ? f.get("id").asText() : props.has("id") ? props.get("id").asText() : null;
             if (id != null && !ids.add(id)) {
                 c.add(Falha.aviso(Dimensao.CONSISTENCIA, "G08", "", n, "O identificador " + id + " aparece repetido"));
             }
@@ -114,5 +116,9 @@ public final class ValidadorGeoJson {
         for (JsonNode c : coords) {
             posicoes(c, out);
         }
+    }
+
+    private static boolean temValor(JsonNode v) {
+        return v != null && !v.isNull() && !v.asText().isBlank();
     }
 }

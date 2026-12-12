@@ -55,11 +55,12 @@ public final class CatalogoRegras {
         r("C05", "valor obrigatório vazio", Dimensao.COMPLETUDE, Gravidade.IMPORTANTE, gtfs);
         r("C06", "ficheiro sem dados", Dimensao.COMPLETUDE, Gravidade.BLOQUEANTE, gtfs);
         r("V01", "coordenadas inválidas", Dimensao.VALORES, Gravidade.IMPORTANTE, gtfs);
-        r("V02", "paragem fora do território do Pentágono Urbano", Dimensao.VALORES, Gravidade.IMPORTANTE, gtfs);
+        r("V02", "paragem longe do território do Pentágono Urbano (mais de cerca de 50 km)", Dimensao.VALORES, Gravidade.IMPORTANTE, gtfs);
         r("V03", "route_type inválido", Dimensao.VALORES, Gravidade.IMPORTANTE, gtfs);
         r("V04", "hora inválida", Dimensao.VALORES, Gravidade.IMPORTANTE, gtfs);
         r("V05", "data inválida", Dimensao.VALORES, Gravidade.IMPORTANTE, gtfs);
         r("V06", "stop_sequence não é um número inteiro", Dimensao.VALORES, Gravidade.IMPORTANTE, gtfs);
+        r("V07", "velocidade impossível entre paragens seguidas (mais de 150 km/h)", Dimensao.VALORES, Gravidade.IMPORTANTE, gtfs);
         r("A03", "validade indeterminada", Dimensao.ATUALIDADE, Gravidade.IMPORTANTE, gtfs);
         r("K01", "linha inexistente", Dimensao.CONSISTENCIA, Gravidade.IMPORTANTE, gtfs);
         r("K02", "serviço sem calendário", Dimensao.CONSISTENCIA, Gravidade.IMPORTANTE, gtfs);
@@ -69,6 +70,7 @@ public final class CatalogoRegras {
         r("K06", "identificador repetido", Dimensao.CONSISTENCIA, Gravidade.AVISO, gtfs);
         r("K07", "partida antes da chegada", Dimensao.CONSISTENCIA, Gravidade.IMPORTANTE, gtfs);
         r("K08", "horário repetido", Dimensao.CONSISTENCIA, Gravidade.AVISO, gtfs);
+        r("K09", "paragens sem viagens", Dimensao.CONSISTENCIA, Gravidade.AVISO, gtfs);
         r("F01", "fuso horário inválido", Dimensao.CONFORMIDADE, Gravidade.IMPORTANTE, gtfs);
         r("F02", "URL inválido", Dimensao.CONFORMIDADE, Gravidade.IMPORTANTE, gtfs);
         r("F03", "sem feed_info.txt", Dimensao.CONFORMIDADE, Gravidade.AVISO, gtfs);
@@ -81,7 +83,7 @@ public final class CatalogoRegras {
         r("G04", "elemento sem geometria", Dimensao.COMPLETUDE, Gravidade.IMPORTANTE, geo);
         r("G05", "elemento sem identificador nem nome", Dimensao.COMPLETUDE, Gravidade.AVISO, geo);
         r("G06", "coordenadas inválidas", Dimensao.VALORES, Gravidade.IMPORTANTE, geo);
-        r("G07", "fora do território do Pentágono Urbano", Dimensao.VALORES, Gravidade.IMPORTANTE, geo);
+        r("G07", "longe do território do Pentágono Urbano (mais de cerca de 50 km)", Dimensao.VALORES, Gravidade.IMPORTANTE, geo);
         r("G08", "identificador repetido", Dimensao.CONSISTENCIA, Gravidade.AVISO, geo);
         r("G09", "elemento repetido", Dimensao.CONSISTENCIA, Gravidade.AVISO, geo);
         r("G02", "não é uma FeatureCollection", Dimensao.CONFORMIDADE, Gravidade.BLOQUEANTE, geo);
@@ -92,10 +94,11 @@ public final class CatalogoRegras {
         List<String> csv = List.of("CSV");
         r("S01", "sem dados", Dimensao.COMPLETUDE, Gravidade.BLOQUEANTE, csv);
         r("S03", "valor em falta", Dimensao.COMPLETUDE, Gravidade.IMPORTANTE, csv);
+        r("S11", "coluna sem dados em nenhuma linha (campo opcional por usar)", Dimensao.COMPLETUDE, Gravidade.AVISO, csv);
         r("S04", "hora inválida", Dimensao.VALORES, Gravidade.IMPORTANTE, csv);
         r("S05", "coordenadas inválidas", Dimensao.VALORES, Gravidade.IMPORTANTE, csv);
         r("S06", "texto numa coluna numérica", Dimensao.VALORES, Gravidade.IMPORTANTE, csv);
-        r("S10", "fora do território do Pentágono Urbano", Dimensao.VALORES, Gravidade.IMPORTANTE, csv);
+        r("S10", "longe do território do Pentágono Urbano (mais de cerca de 50 km)", Dimensao.VALORES, Gravidade.IMPORTANTE, csv);
         r("S02", "número de colunas diferente do cabeçalho", Dimensao.CONSISTENCIA, Gravidade.IMPORTANTE, csv);
         r("S07", "linha repetida", Dimensao.CONSISTENCIA, Gravidade.AVISO, csv);
         r("S08", "coluna sem nome ou repetida", Dimensao.CONFORMIDADE, Gravidade.IMPORTANTE, csv);
@@ -107,7 +110,7 @@ public final class CatalogoRegras {
         r("M03", "elemento sem geometria", Dimensao.COMPLETUDE, Gravidade.IMPORTANTE, kml);
         r("M04", "elemento sem nome", Dimensao.COMPLETUDE, Gravidade.AVISO, kml);
         r("M05", "coordenadas inválidas", Dimensao.VALORES, Gravidade.IMPORTANTE, kml);
-        r("M06", "fora do território do Pentágono Urbano", Dimensao.VALORES, Gravidade.IMPORTANTE, kml);
+        r("M06", "longe do território do Pentágono Urbano (mais de cerca de 50 km)", Dimensao.VALORES, Gravidade.IMPORTANTE, kml);
         r("M07", "identificador repetido", Dimensao.CONSISTENCIA, Gravidade.AVISO, kml);
         r("M10", "elemento repetido", Dimensao.CONSISTENCIA, Gravidade.AVISO, kml);
         r("M08", "a raiz não é <kml>", Dimensao.CONFORMIDADE, Gravidade.BLOQUEANTE, kml);

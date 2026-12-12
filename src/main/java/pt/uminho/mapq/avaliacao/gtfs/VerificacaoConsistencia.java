@@ -76,6 +76,26 @@ public final class VerificacaoConsistencia implements VerificacaoGtfs {
                         "Partida antes da chegada na viagem " + s.get("trip_id")));
             }
         }
+        // K09: paragens (location_type vazio ou 0) que nenhuma viagem usa; um só aviso com o total, para não encher o
+        // relatório (dados reais da CIM do Ave: 4677 das 8469 paragens sem viagens)
+        Set<String> usadas = new HashSet<>();
+        st.forEach(s -> usadas.add(s.get("stop_id")));
+        List<String> semViagens = new java.util.ArrayList<>();
+        int paragens = 0;
+        for (Map<String, String> s : feed.linhas("stops.txt")) {
+            String tipo = s.getOrDefault("location_type", "");
+            if (tipo == null || tipo.isEmpty() || tipo.equals("0")) {
+                paragens++;
+                if (!usadas.contains(s.get("stop_id"))) {
+                    semViagens.add(s.get("stop_id"));
+                }
+            }
+        }
+        if (!semViagens.isEmpty()) {
+            c.add(Falha.aviso(Dimensao.CONSISTENCIA, "K09", "stops.txt", 0, semViagens.size() + " de " + paragens
+                    + " paragens não são usadas por nenhuma viagem (por exemplo: "
+                    + String.join(", ", semViagens.subList(0, Math.min(5, semViagens.size()))) + ")"));
+        }
         for (int i = 0; i < tl.size(); i++) {
             String trip = tl.get(i).get("trip_id");
             if (!viagensComHorario.contains(trip)) {

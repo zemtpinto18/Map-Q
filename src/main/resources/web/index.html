@@ -148,6 +148,24 @@ button,select,input{font-family:inherit}
 .ds .quando{display:block;width:100%;margin-top:8px;padding-top:8px;border-top:1px dashed rgba(255,255,255,.1);font-size:11.5px;color:rgba(255,255,255,.45)}
 @media (prefers-reduced-motion:reduce){.ds .an .vl{animation:none}}
 .ds.sem .dn{color:rgba(255,255,255,.55)}
+/* datasets complementares (o mesmo nome antes de " – ", por exemplo os lotes da CIM do Cávado) partilham um lugar */
+.ds.duplo{padding:14px 8px 12px}
+.ds.duplo .lotes{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;width:100%}
+.ds.lote{padding:6px 4px 2px;border-left:1px dashed rgba(255,255,255,.12);background:none;border-radius:12px}
+.ds.lote:first-child{border-left:0}
+.ds.lote .sub{font-size:12px;font-weight:700;color:rgba(255,255,255,.72);line-height:1.3}
+.ds.lote .sv{gap:9px;margin-top:6px}
+.ds.lote .an{width:84px;height:84px;margin:0}
+.ds.lote .an .mio b{font-size:25px}
+.ds.lote .an .mio small{font-size:8px;letter-spacing:.15em}
+.ds.lote .se{gap:6px}
+.ds.lote .se b{font-size:12px;padding:3px 10px}
+.ds.lote .se small{font-size:10.5px}
+/* ao passar o rato, só o lote apontado reage (o lugar todo também é um .ds) */
+.ds.duplo:hover .an{transform:none}
+.ds.duplo:hover .an .vl{opacity:.45}
+.ds.lote:hover .an{transform:scale(1.06)}
+.ds.lote:hover .an .vl{opacity:1}
 .ds.sem .se b{background:rgba(255,255,255,.1);color:rgba(255,255,255,.6);box-shadow:none}
 @media (max-width:900px){.catalogo .grupos{grid-template-columns:1fr}.gfonte{grid-column:auto}
   .gfonte .dss{grid-template-columns:1fr}.ds{border-left:0;border-top:1px solid rgba(255,255,255,.09)}.ds:first-child{border-top:0}}
@@ -218,8 +236,8 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .exemplos h3{margin:0;font-size:14px;font-weight:700}
 .exemplos p{margin:2px 0 12px;font-size:12.5px;color:var(--cinza)}
 .grupo{font-size:12px;font-weight:700;color:var(--cinza);margin:12px 0 6px;display:flex;justify-content:space-between}
-.abas{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:11px;background:rgba(0,0,0,.25);margin-bottom:10px}
-.aba{border:0;border-radius:8px;padding:8px 4px;background:transparent;color:rgba(255,255,255,.65);font-size:13px;font-weight:700;cursor:pointer;
+.abas{display:grid;grid-template-columns:repeat(5,auto);gap:4px;padding:4px;border-radius:11px;background:rgba(0,0,0,.25);margin-bottom:10px}
+.aba{border:0;border-radius:8px;padding:8px 3px;background:transparent;color:rgba(255,255,255,.65);font-size:12.5px;font-weight:700;cursor:pointer;
   display:flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,color .15s}
 .aba i{font-style:normal;font-size:11px;font-weight:700;min-width:18px;height:18px;border-radius:9px;display:grid;place-items:center;
   background:rgba(255,255,255,.1);color:rgba(255,255,255,.7)}
@@ -238,6 +256,17 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .qbtn small{display:block;color:var(--cinza);font-size:11.5px;font-weight:400;margin-top:2px}
 .qbtn small .fb.p{height:17px;font-size:10.5px;padding:0 5px;margin-right:4px}
 .qbtn .selo{font-size:11.5px;padding:3px 9px;min-width:92px;text-align:center}
+/* separador Reais: fontes numa fila; ao escolher uma, abrem-se os seus ficheiros */
+.fontes-r{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:10px}
+.fr{display:flex;align-items:center;gap:6px;border:1px solid rgba(255,255,255,.14);border-radius:999px;padding:3px 8px 3px 3px;
+  background:rgba(255,255,255,.04);color:rgba(255,255,255,.8);font-size:11.5px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s}
+.fr:hover{background:rgba(255,255,255,.1);color:#fff}
+.fr span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fr i{margin-left:auto;flex:none;font-style:normal;font-size:10.5px;min-width:16px;height:16px;border-radius:8px;display:grid;place-items:center;background:rgba(255,255,255,.1)}
+.fr.on{background:rgba(255,255,255,.16);border-color:var(--amarelo);color:#fff}
+.fr.on i{background:var(--amarelo);color:var(--carvao)}
+.fr .fb.p{height:18px;font-size:10px;padding:0 4px}
+.fr-vazio{font-size:12px;color:rgba(255,255,255,.5);margin:0 2px}
 /* ---------------- o percurso (linha de metro) */
 .linha .cab{display:flex;align-items:baseline;justify-content:space-between;gap:18px}
 .linha h2{margin:0;font-size:22px;font-weight:800;letter-spacing:-.01em}
@@ -665,6 +694,40 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
 .ds-op small{display:block;font-size:11.5px;color:rgba(255,255,255,.55)}
 .ds-op .fmt-p{font-size:11px;font-weight:800;color:var(--amarelo);border:1px solid rgba(229,194,80,.45);border-radius:6px;padding:1px 7px}
 .ds-nota{font-size:11.5px;color:rgba(255,255,255,.5);margin:6px 2px 0}
+/* UC7.1 filtros do painel */
+.filtros{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 18px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(10px)}
+.filtros label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.filtros select{width:auto;flex:none;font:inherit;font-size:13px;font-weight:700;color:#fff;background-color:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:7px 30px 7px 14px;appearance:none;cursor:pointer;
+ background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='white' fill='none' stroke-width='1.6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.filtros select option{color:#1F2324}
+.filtros select.on{background-color:rgba(122,108,255,.28);border-color:rgba(160,150,255,.6)}
+.fseg{display:inline-flex;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);padding:3px}
+.fseg button{font:inherit;font-size:12.5px;font-weight:800;color:rgba(255,255,255,.7);background:none;border:0;border-radius:999px;padding:5px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.fseg button i{width:8px;height:8px;border-radius:50%}
+.fseg button.on{background:#fff;color:#1F2324}
+.filtros :focus-visible{outline:2px solid #A7A0F0;outline-offset:2px}
+.fres{margin-left:auto;white-space:nowrap;font-size:12.5px;color:rgba(255,255,255,.7)}.fres b{color:#fff}
+.fres button{font:inherit;font-size:12.5px;font-weight:800;color:#B9B2FF;background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:0}
+.vazio-f{padding:40px;text-align:center;border-radius:18px;border:1px dashed rgba(255,255,255,.2);color:rgba(255,255,255,.75)}
+/* UC7.3 alertas */
+.al-tabs{display:flex;gap:6px;margin-bottom:12px}
+.al-tabs button{font:inherit;font-size:12.5px;font-weight:800;border-radius:999px;padding:6px 12px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:rgba(255,255,255,.75);cursor:pointer}
+.al-tabs button.on{background:#fff;color:#1F2324;border-color:#fff}
+.al-tabs button b{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:9px;margin-left:6px;font-size:11px;background:#C0281D;color:#fff;padding:0 5px}
+.al-tabs button b.cz{background:rgba(255,255,255,.18);color:#fff}.al-tabs button.on b.cz{background:#E3E7E9;color:#5E686B}
+.al-sub{font-size:11.5px;font-weight:800;color:rgba(255,255,255,.5);margin:14px 0 4px}
+.al-it{display:grid;grid-template-columns:4px 1fr auto;gap:0 12px;padding:12px 4px 12px 0;border-top:1px solid rgba(255,255,255,.08);cursor:pointer;border-radius:8px}
+.al-it:hover{background:rgba(255,255,255,.05)}.al-it:focus-visible{outline:2px solid #A7A0F0}
+.al-tabs+.al-it,.al-sub+.al-it{border-top:0}
+.al-bar{display:block;align-self:stretch;width:4px;border-radius:3px;background:var(--g)}
+.al-l1{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}.al-l1 b{font-weight:800}.al-l1 span{color:rgba(255,255,255,.6)}
+.al-gv{font-size:10.5px;font-weight:800;border-radius:999px;padding:1px 8px;color:#fff;background:color-mix(in srgb,var(--g) 35%,transparent);border:1px solid color-mix(in srgb,var(--g) 70%,transparent)}
+.al-l2{font-size:12.5px;color:rgba(255,255,255,.8);margin-top:3px}
+.al-l3{font-size:11.5px;color:rgba(255,255,255,.55);margin-top:4px;display:flex;gap:4px 12px;flex-wrap:wrap}
+.al-l3 .resol{color:#7FD3A2;font-weight:700}
+.al-ant{text-align:right;font-size:11.5px;color:rgba(255,255,255,.55);white-space:nowrap}
+.al-ant b{display:block;font-size:15px;color:#fff}.al-ant b.velho{color:#FF8A7A}
+.al-it.res{opacity:.75}.al-it.res .al-bar{background:rgba(255,255,255,.25)}
 </style>
 </head>
 <body>
@@ -779,6 +842,12 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
   <!-- selo atual de cada dataset, agrupado por fonte -->
   <section class="wrap catalogo">
     <div class="cab2"><h2>Selo atual por dataset</h2><span>Catálogo de datasets, agrupado por fonte</span></div>
+    <div class="filtros" role="group" aria-label="Filtrar indicadores (UC7.1)">
+      <label for="fAut">Autoridade</label><select id="fAut"><option value="">Todas as autoridades</option></select>
+      <label for="fVert">Vertical</label><select id="fVert"><option value="">Todos os verticais</option></select>
+      <span class="fseg" id="fSelo" role="group" aria-label="Selo"><button type="button" data-s="" class="on">Todos</button><button type="button" data-s="BOM"><i style="background:#2F7D55"></i>Bom</button><button type="button" data-s="ACEITAVEL"><i style="background:#B07D0C"></i>Aceitável</button><button type="button" data-s="FRACO"><i style="background:#D9530F"></i>Fraco</button><button type="button" data-s="DESATUALIZADO"><i style="background:#5B47A8"></i>Desatualizado</button></span>
+      <span class="fres" id="fRes" aria-live="polite"></span>
+    </div>
     <div id="cat"></div>
   </section>
 </header>
@@ -792,7 +861,7 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
       <div class="rows" id="rows"></div>
     </div>
     <div class="card">
-      <div class="hd"><h2 class="comic"><span class="tic" style="--t:#D9530F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z"/><path d="M22 6l-10 7L2 6"/></svg></span>Avisos aos publicadores</h2><span class="hint">email simulado</span></div>
+      <div class="hd"><h2 class="comic"><span class="tic" style="--t:#D9530F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z"/><path d="M22 6l-10 7L2 6"/></svg></span>Alertas</h2><span class="hint">por resolver primeiro</span></div>
       <div class="bd" id="avisos"></div>
     </div>
   </section>
@@ -835,29 +904,40 @@ const ESTACOES = [
 const ESTADO = {EM_VALIDACAO:"em validação",PRONTO_A_PUBLICAR:"pronto a publicar",A_AGUARDAR_PUBLICACAO:"a aguardar publicação",
   A_AGUARDAR_METADADOS:"a aguardar metadados",PUBLICADO:"publicado",REJEITADO:"rejeitado"};
 const SELO = {BOM:"Bom",ACEITAVEL:"Aceitável",FRACO:"Fraco",DESATUALIZADO:"Desatualizado"};
-const EXEMPLOS = [ // ficheiro (exemplos/<formato>/...), fonte, título, descrição, resultado esperado, formato
+const EXEMPLOS = [ // ficheiro (exemplos/<formato>/...), fonte, título, descrição, resultado esperado, separador[, formato, dataset]
   ["gtfs/bom-tudo-certo.zip","cm-braga","Tudo certo","Rede de TP de Braga, sem falhas (RN02)","BOM","GTFS"],
   ["gtfs/aceitavel-so-avisos.zip","cm-braga","Só avisos","horário repetido, sem feed_info (RN03)","ACEITAVEL","GTFS"],
   ["gtfs/fraco-falhas-importantes.zip","cm-braga","Falhas importantes","paragem fora, referências partidas (RN04)","FRACO","GTFS"],
   ["gtfs/desatualizado-calendario-expirado.zip","cim-ave","Calendário expirado","rede da CIM do Ave, acabou a 30/06/2026 (RN01)","DESATUALIZADO","GTFS"],
   ["gtfs/rejeitado-sem-paragens.zip","cm-braga","Sem stops.txt","falha bloqueante (RN05)","REJEITADO","GTFS"],
-  ["gtfs/bom-tudo-certo.zip","cm-guimaraes","Dataset sem licença","a Rede Guimabus não tem licença (RN07)","FRACO","GTFS"],
   ["geojson/bom-tudo-certo.geojson","cm-braga","Tudo certo","parques de Braga, sem falhas (RN02)","BOM","GeoJSON"],
   ["geojson/aceitavel-so-avisos.geojson","cm-braga","Só avisos","parque repetido (RN03)","ACEITAVEL","GeoJSON"],
   ["geojson/fraco-falhas-importantes.geojson","cm-braga","Falhas importantes","parque em Lisboa, sem geometria (RN04)","FRACO","GeoJSON"],
   ["geojson/desatualizado-validade-expirada.geojson","cm-braga","Validade expirada","valido_ate 30/06/2026 (RN01)","DESATUALIZADO","GeoJSON"],
   ["geojson/rejeitado-sem-elementos.geojson","cm-braga","Sem elementos","coleção vazia (RN05)","REJEITADO","GeoJSON"],
-  ["geojson/ciclovias-famalicao.geojson","cm-famalicao","Ciclovias de Famalicão","linhas em vez de pontos, sem falhas","BOM","GeoJSON"],
+  ["geojson/ciclovias-famalicao.geojson","cm-famalicao","Dataset sem licença","ciclovias de Famalicão: sem licença no portal (RN07)","FRACO","GeoJSON"],
   ["csv/bom-tudo-certo.csv","cm-guimaraes","Tudo certo","contadores de Guimarães, sem falhas (RN02)","BOM","CSV"],
   ["csv/aceitavel-so-avisos.csv","cm-guimaraes","Só avisos","contagem repetida (RN03)","ACEITAVEL","CSV"],
   ["csv/fraco-falhas-importantes.csv","cm-guimaraes","Falhas importantes","hora inválida, valor em falta (RN04)","FRACO","CSV"],
   ["csv/desatualizado-validade-expirada.csv","cm-guimaraes","Validade expirada","valido_ate 30/06/2026 (RN01)","DESATUALIZADO","CSV"],
   ["csv/rejeitado-sem-dados.csv","cm-guimaraes","Sem dados","só o cabeçalho (RN05)","REJEITADO","CSV"],
-  ["csv/bom-tudo-certo.csv","cim-cavado","CSV para o dataset GTFS","o dataset da CIM do Cávado é GTFS: recusado (422)","RECUSADO","CSV"],
+  ["csv/bom-tudo-certo.csv","cim-cavado","CSV para um dataset GTFS","os dois lotes da CIM do Cávado são GTFS: recusado (422)","RECUSADO","CSV"],
   ["kml/bom-tudo-certo.kml","cm-braga","Tudo certo","carregadores de Braga, sem falhas (RN02)","BOM","KML"],
   ["kml/aceitavel-so-avisos.kml","cm-braga","Só avisos","posto sem nome (RN03)","ACEITAVEL","KML"],
   ["kml/fraco-falhas-importantes.kml","cm-braga","Falhas importantes","posto em Lisboa, sem geometria (RN04)","FRACO","KML"],
   ["kml/desatualizado-validade-expirada.kml","cm-braga","Validade expirada","TimeSpan acabou a 30/06/2026 (RN01)","DESATUALIZADO","KML"],
+  // dados reais descarregados do portal MAP (exemplos/reais/LEIAME.md): o 7.º campo é o formato do ficheiro
+  ["reais/guimaraes-guimabus.zip","cm-guimaraes","Rede Guimabus (GTFS)","GTFS real, válido até 31/12/2026","BOM","Reais","GTFS"],
+  ["reais/guimaraes-contadores.csv","cm-guimaraes","Contadores de Guimarães (CSV)","coluna repetida, 13 colunas sem dados","FRACO","Reais","CSV"],
+  ["reais/famalicao-ciclovias.geojson","cm-famalicao","Ciclovias de Famalicão (GeoJSON)","sem licença no portal (RN07)","FRACO","Reais","GeoJSON"],
+  ["reais/cim-ave-rede-tp.zip","cim-ave","Rede da CIM do Ave (GTFS)","39 km em 2 s: velocidade impossível (V07)","FRACO","Reais","GTFS"],
+  ["reais/cim-cavado-lote1.zip","cim-cavado","CIM do Cávado, lote 1 (GTFS)","Mov Cávado; paragens sem viagens (K09)","ACEITAVEL","Reais","GTFS","cim-cavado-lote1"],
+  ["reais/barcelos-rede-tp.zip","cm-barcelos","Rede TUBA de Barcelos (GTFS)","paragens sem viagens (K09)","ACEITAVEL","Reais","GTFS"],
+  ["reais/braga-tub.zip","cm-braga","Rede TUB de Braga (GTFS)","o calendário acabou a 12/10/2026 (RN01)","DESATUALIZADO","Reais","GTFS"],
+  ["reais/braga-estacionamento-bicicletas.geojson","cm-braga","Suportes de bicicletas de Braga (GeoJSON)","ids repetidos e elementos sem identificação","ACEITAVEL","Reais","GeoJSON"],
+  ["reais/cim-cavado-lote2.zip","cim-cavado","CIM do Cávado, lote 2 (GTFS)","Transdev & Avic; paragens sem viagens (K09)","ACEITAVEL","Reais","GTFS","cim-cavado-lote2"],
+  // o KML dos carregadores de Braga não se conseguiu descarregar do MAP: usa-se o nosso, marcado como não real
+  ["kml/fraco-falhas-importantes.kml","cm-braga","Carregadores de Braga (KML, não real)","criado por nós: o KML do MAP não descarrega; posto em Lisboa, sem geometria","FRACO","Reais","KML"],
   ["kml/rejeitado-sem-elementos.kml","cm-braga","Sem elementos","nenhum Placemark (RN05)","REJEITADO","KML"]];
 const FONTE = { // sigla, nome, cor de cada fonte de dados (as organizações que publicam no MAP)
   "cm-braga":["BRG","Câmara Municipal de Braga","#2C5E8C"], "cm-guimaraes":["GMR","Câmara Municipal de Guimarães","#8C2F5D"],
@@ -968,8 +1048,13 @@ function infoPipeline(){
 async function enviar(blob,nome,fonte,dataset){
   const t0=performance.now(), cab={"X-Fonte":fonte,"X-Chave":"demo-"+fonte,"X-Nome-Ficheiro":nome,"Content-Type":"application/octet-stream"};
   if(dataset)cab["X-Dataset"]=dataset;
-  const r=await fetch("/api/envios",{method:"POST",body:blob,headers:cab});
-  const ms=performance.now()-t0; const d=await r.json(); const el=$("#resp");
+  const el=$("#resp");
+  let r,d;
+  try{ r=await fetch("/api/envios",{method:"POST",body:blob,headers:cab}); }
+  catch(err){ el.className="resp show erro"; el.innerHTML=`<div class="t">Sem resposta</div>A receção não respondeu ao envio de <b>${esc(nome)}</b>. Veja se o sistema está a correr (<code>docker compose ps</code>).`;
+    evento(`<b>${esc(nome)}</b>: a receção não respondeu`,"#FF7A66",null,"F1"); return; }
+  try{ d=await r.json(); }catch(err){ d={erro:`Resposta inesperada da receção (${r.status})`}; }
+  const ms=performance.now()-t0;
   el.className="resp show"+(r.ok?"":" erro");
   if(r.ok){
     el.innerHTML=`<div class="t">${r.status} Aceite · ${(ms/1000).toLocaleString("pt-PT",{minimumFractionDigits:2,maximumFractionDigits:2})} s</div>
@@ -986,17 +1071,30 @@ async function enviar(blob,nome,fonte,dataset){
   }
 }
 const ROTA={GTFS:"rota-gtfs",GeoJSON:"rota-geojson",CSV:"rota-csv",KML:"rota-kml"};
+const ABAS_EX=[...Object.keys(ROTA),"Reais"];
 let abaExemplos="GTFS";
+// no separador Reais, os ficheiros agrupam-se por fonte: uma fila de fontes e, ao escolher uma, a lista dela
+const NOME_CURTO={"cm-guimaraes":"Guimarães","cm-famalicao":"Famalicão","cim-ave":"CIM Ave","cim-cavado":"CIM Cávado","cm-barcelos":"Barcelos","cm-braga":"Braga"};
+let fonteReais=null;
+function reaisPorFonte(lista){
+  const fontes=[...new Set(lista.map(x=>x[1]))];
+  const escolhidos=lista.filter(x=>x[1]===fonteReais);
+  return `<div class="fontes-r">${fontes.map(fo=>`<button class="fr${fo===fonteReais?" on":""}" data-fo="${fo}" aria-expanded="${fo===fonteReais}">${sigla(fo,1)}<span>${NOME_CURTO[fo]||fo}</span></button>`).join("")}</div>
+    ${escolhidos.length?`<div class="qlista">${escolhidos.map(([f,fo,t,s,r,,fr,dx])=>`<button class="qbtn" data-f="${f}" data-fo="${fo}" data-fmt="${fr||f.split("/")[0]}" data-ds="${dx||""}"><span>${t}<small>${s}</small></span>
+      <span class="selo s-${r}">${r==="REJEITADO"?"Rejeitado":r==="RECUSADO"?"Recusado":SELO[r]}</span></button>`).join("")}</div>`
+      :`<div class="fr-vazio">Escolhe uma fonte para ver os ficheiros dela.</div>`}`;
+}
 function pintarExemplos(){
-  const formatos=Object.keys(ROTA), lista=EXEMPLOS.filter(x=>x[5]===abaExemplos);
+  const formatos=ABAS_EX, lista=EXEMPLOS.filter(x=>x[5]===abaExemplos);
   $("#quick").innerHTML=`<div class="abas" role="tablist">${formatos.map(f=>`<button class="aba${f===abaExemplos?" on":""}" role="tab"
       aria-selected="${f===abaExemplos}" data-aba="${f}">${f}<i>${EXEMPLOS.filter(x=>x[5]===f).length}</i></button>`).join("")}</div>
-    <div class="rota-ex">Validado pela <b>${ROTA[abaExemplos]}</b> (DC3), nas cinco dimensões</div>
-    <div class="grupo">Cenário<span>resultado esperado</span></div>
-    <div class="qlista">${lista.map(([f,fo,t,s,r])=>`<button class="qbtn" data-f="${f}" data-fo="${fo}" data-fmt="${f.split("/")[0]}"><span>${t}<small>${sigla(fo,1)}${s}</small></span>
-      <span class="selo s-${r}">${r==="REJEITADO"?"Rejeitado":r==="RECUSADO"?"Recusado":SELO[r]}</span></button>`).join("")}</div>`;
+    <div class="rota-ex">${abaExemplos==="Reais"?`Ficheiros reais descarregados do <b>portal MAP</b> a 11/12/2026, sem alterações (o KML é de demonstração: o do portal não se conseguiu descarregar)`:`Validado pela <b>${ROTA[abaExemplos]}</b> (DC3), nas cinco dimensões`}</div>
+    ${abaExemplos==="Reais"?reaisPorFonte(lista):`<div class="grupo">Cenário<span>resultado esperado</span></div>
+    <div class="qlista">${lista.map(([f,fo,t,s,r,,fr,dx])=>`<button class="qbtn" data-f="${f}" data-fo="${fo}" data-fmt="${fr||f.split("/")[0]}" data-ds="${dx||""}"><span>${t}<small>${sigla(fo,1)}${s}</small></span>
+      <span class="selo s-${r}">${r==="REJEITADO"?"Rejeitado":r==="RECUSADO"?"Recusado":SELO[r]}</span></button>`).join("")}</div>`}`;
+  document.querySelectorAll("#quick .fr").forEach(b=>b.onclick=()=>{fonteReais=fonteReais===b.dataset.fo?null:b.dataset.fo;pintarExemplos();});
   document.querySelectorAll("#quick .aba").forEach(b=>b.onclick=()=>{abaExemplos=b.dataset.aba;pintarExemplos();});
-  document.querySelectorAll("#quick .qbtn").forEach(b=>b.onclick=()=>exemplo(b.dataset.f,b.dataset.fo,b.dataset.fmt));
+  document.querySelectorAll("#quick .qbtn").forEach(b=>b.onclick=()=>exemplo(b.dataset.f,b.dataset.fo,b.dataset.fmt,b.dataset.ds));
 }
 const nomeFormato=f=>f==="GEOJSON"?"GeoJSON":f;
 // seletor da fonte: lista própria (a lista nativa do <select> não se pode estilizar); o <select> fica escondido
@@ -1036,16 +1134,24 @@ function pintarDatasets(){const f=fontesApi.find(x=>x.id===$("#fonte").value), d
   $("#dropTit").textContent=d?`Arraste um ficheiro ${DESC_F[d.formato]||d.formato} ou clique para escolher`:"Arraste um ficheiro ou clique para escolher";
   $("#dropSub").textContent=d?`para ${d.nome||d.dataset}`:"GTFS (zip), GeoJSON, CSV ou KML";
   $("#file").setAttribute("accept",d?ACEITA[d.formato]||"":"");}
-async function exemplo(nome,fonte,formato){
-  const b=await (await fetch("/exemplos/"+nome)).blob(); $("#fonte").value=fonte;
+async function exemplo(nome,fonte,formato,dataset){
+  // os ficheiros reais são grandes (o GTFS da CIM do Ave tem 15 MB): mostra que está a carregar
+  const el=$("#resp"), curto=nome.split("/").pop();
+  el.className="resp show"; el.innerHTML=`<div class="t">A carregar…</div>A ler <b>${esc(curto)}</b> e a enviá-lo à receção.`;
+  let r;
+  try{ r=await fetch("/exemplos/"+nome); }catch(err){ r=null; }
+  if(!r||!r.ok){ el.className="resp show erro";
+    el.innerHTML=`<div class="t">${r?r.status:"Sem resposta"}</div>O exemplo <b>${esc(curto)}</b> não está neste servidor. Reconstrua com <code>docker compose up --build</code>.`; return; }
+  const b=await r.blob(); el.innerHTML=`<div class="t">A enviar…</div><b>${esc(curto)}</b> (${(b.size/1048576).toLocaleString("pt-PT",{maximumFractionDigits:1})} MB) a caminho da receção.`;
+  $("#fonte").value=fonte;
   const f=fontesApi.find(x=>x.id===fonte), ds=(f&&f.datasets)||[], fmt=String(formato||"").toUpperCase();
-  dsSel=(ds.find(d=>d.formato===fmt)||ds[0]||{}).dataset||""; siglaFonte();
+  dsSel=dataset||(ds.find(d=>d.formato===fmt)||ds[0]||{}).dataset||""; siglaFonte();
   enviar(b,nome.split("/").pop(),fonte,dsSel);}
 
 /* ---------- dados */
 async function carregar(){
   try{
-    const [lista,cat,avisos]=await Promise.all([j("/api/lista-envios"),j("/api/catalogo"),j("/api/avisos")]);
+    const [lista,cat,alertas]=await Promise.all([j("/api/lista-envios"),j("/api/catalogo"),j("/api/alertas")]);
     lista.slice().sort((a,b)=>String(a.recebidoEm).localeCompare(String(b.recebidoEm))).forEach(e=>numEnvio(e.id));
     // notificações de mudança de estado
     lista.forEach(e=>{const antes=conhecidos.get(e.id);
@@ -1066,7 +1172,8 @@ async function carregar(){
     if(destaque){const f=lista.find(e=>e.id===destaque.id); if(f){destaque=f;}}
     else if(lista.length){destaque=lista[0]; etapaVista=etapaDe(destaque).n;}
     pintarPipeline(); infoPipeline();
-    pintarKpis(); pintarLista(novos); pintarCatalogo(cat); pintarAvisos(avisos);
+    ultCat=cat; ultAlertas=alertas;
+    pintarKpis(); pintarCatalogo(cat); pintarLista(novos); pintarAlertas(alertas);
     $("#atual").textContent="atualizado "+new Date().toLocaleTimeString("pt-PT");
   }catch(err){$("#atual").textContent="sem ligação ao servidor";}
 }
@@ -1084,10 +1191,12 @@ function pintarKpis(){
 }
 function pintarLista(novos){
   if(!envios.length){$("#rows").innerHTML=`<div class="vazio">${ICON.caixa}<p>Ainda não há envios.<br>Use um dos exemplos à esquerda.</p></div>`;return;}
+  const lista=visiveis?envios.filter(e=>visiveis.has(e.dataset)):envios;
+  if(!lista.length){$("#rows").innerHTML=`<div class="vazio">${ICON.caixa}<p>Não há envios dos datasets escolhidos nos filtros.</p></div>`;return;}
   const EST={EM_VALIDACAO:[ICON.relogio,"a ser validado"],PRONTO_A_PUBLICAR:[ICON.enviar,"a seguir para o portal"],
     A_AGUARDAR_PUBLICACAO:[ICON.relogio,"o portal não responde"],A_AGUARDAR_METADADOS:[ICON.relogio,"falta o selo no portal"],
     PUBLICADO:[ICON.ok,"no Portal MAP"],REJEITADO:[ICON.x,"não segue para o portal"]};
-  $("#rows").innerHTML=envios.map(e=>{const [ic,sub]=EST[e.estado]||[ICON.relogio,""];
+  $("#rows").innerHTML=lista.map(e=>{const [ic,sub]=EST[e.estado]||[ICON.relogio,""];
     const rej=e.rejeitado||e.estado==="REJEITADO", s=rej?"REJEITADO":e.selo, c=CORSELO[s]||"#5D6669";
     const nf=e.falhas==null?"":`${e.falhas} falha${e.falhas===1?"":"s"}`;
     const fid=e.fonte||fonteDoDataset(e.dataset), [,fnome,fcor]=fonte(fid);
@@ -1104,33 +1213,105 @@ const ROSETA=(()=>{let p="";for(let i=0;i<32;i++){const a=-Math.PI/2+i*Math.PI/1
 let chaveCat="";
 // velocímetro: 40 segmentos num arco de 240°, com um degradê de várias cores; os números da escala ficam por fora do arco
 function pintarCatalogo(cat){
-  const chave=JSON.stringify([cat.map(c=>[c.dataset,c.selo,c.pontuacao]),fontesApi.length]);
+  visiveis=datasetsVisiveis(cat); pintarResultado(cat);
+  const chave=JSON.stringify([cat.map(c=>[c.dataset,c.selo,c.pontuacao]),fontesApi.length,filtro]);
   if(chave!==chaveCat){ chaveCat=chave;
     const porDs=new Map(cat.map(c=>[c.dataset,c]));
     // fontes pela ordem do mapa FONTE; datasets registados de cada uma, com ou sem selo
     const ids=[...Object.keys(FONTE),...fontesApi.map(f=>f.id).filter(id=>!FONTE[id])];
     const grupos=ids.map(id=>{const f=fontesApi.find(x=>x.id===id);
       const ds=f?f.datasets:cat.filter(c=>c.fonte===id).map(c=>({dataset:c.dataset,formato:c.formato,nome:c.nome}));
-      return ds.length?{id,ds}:null;}).filter(Boolean);
-    $("#cat").innerHTML=grupos.length?`<div class="grupos">${grupos.map(g=>`<div class="gfonte" style="--n:${Math.min(g.ds.length,3)}">
-      <div class="gc">${sigla(g.id)}<div><b>${esc(fonte(g.id)[1])}</b><small>${g.ds.length} dataset${g.ds.length>1?"s":""}</small></div></div>
-      <div class="dss">${g.ds.map(d=>{const c=porDs.get(d.dataset),fmt=String(d.formato||"").replace("GEOJSON","GeoJSON"),
-          nome=`<span class="dn">${esc(d.nome||d.dataset)}<span class="fmt">${fmt}</span></span>`,
-          aro=(p)=>`<div class="an"><svg viewBox="0 0 132 132" aria-hidden="true"><circle class="tr" cx="66" cy="66" r="50"/>${p>0?`<circle class="vl" cx="66" cy="66" r="50" stroke="var(--s)"/>`:""}</svg><div class="mio"><b>${p==null?"—":p}</b><small>PONTOS</small></div></div>`;
-        if(!c)return `<div class="ds sem" style="--s:#5D6669">${nome}<div class="sv">${aro(null)}<div class="se"><b>Sem envios</b><small>ainda sem selo</small></div></div><span class="quando">ainda não foi classificado</span></div>`;
+      return ds.length?{id,ds:ds.filter(d=>!visiveis||visiveis.has(d.dataset))}:null;}).filter(g=>g&&g.ds.length);
+    const fmtDe=d=>String(d.formato||"").replace("GEOJSON","GeoJSON"),
+      aro=(p)=>`<div class="an"><svg viewBox="0 0 132 132" aria-hidden="true"><circle class="tr" cx="66" cy="66" r="50"/>${p>0?`<circle class="vl" cx="66" cy="66" r="50" stroke="var(--s)"/>`:""}</svg><div class="mio"><b>${p==null?"—":p}</b><small>PONTOS</small></div></div>`,
+      // um dataset: o anel, o selo e a indicação para o NAP; "topo" é o nome (num lugar próprio) ou o nome do lote
+      cartao=(d,topo,cls,rodape)=>{const c=porDs.get(d.dataset);
+        if(!c)return `<div class="ds sem ${cls}" style="--s:#5D6669">${topo}<div class="sv">${aro(null)}<div class="se"><b>Sem envios</b><small>ainda sem selo</small></div></div>${rodape?`<span class="quando">ainda não foi classificado</span>`:""}</div>`;
         const p=c.pontuacao||0,cs=CORSELO[c.selo]||"#5D6669",off=(314.2*(1-p/100)).toFixed(1);
-        return `<div class="ds" style="--s:${cs};--off:${off}" data-ds="${esc(d.dataset)}" tabindex="0" role="button" title="Ver a evolução de ${esc(d.nome||d.dataset)}">${nome}
+        return `<div class="ds ${cls}" style="--s:${cs};--off:${off}" data-ds="${esc(d.dataset)}" tabindex="0" role="button" title="Ver a evolução de ${esc(d.nome||d.dataset)}">${topo}
           <div class="sv">${aro(p)}<div class="se"><b>${SELO[c.selo]||c.selo}</b>${c.indicacaoNap?`<small class="nap"><i></i>indicado para o NAP</small>`:`<small><i></i>sem indicação para o NAP</small>`}</div></div>
-          <span class="quando" data-em="${esc(c.atualizadoEm)}"></span></div>`;}).join("")}</div>
-    </div>`).join("")}</div>`:`<div class="hint">Ainda nenhum dataset registado.</div>`;}
+          ${rodape?`<span class="quando" data-em="${esc(c.atualizadoEm)}"></span>`:""}</div>`;},
+      // datasets da mesma fonte e formato com o mesmo nome antes de " – " (os lotes) juntam-se num só lugar
+      lugares=ds=>{const out=[],por=new Map();
+        ds.forEach(d=>{const m=/^(.+?) – (.+)$/.exec(d.nome||""),k=m?m[1]+"|"+d.formato:null;
+          if(k&&por.has(k)){por.get(k).lotes.push({d,sub:m[2]});return;}
+          const l={d,lotes:m?[{d,sub:m[2]}]:null,base:m?m[1]:null}; out.push(l); if(k)por.set(k,l);});
+        return out;};
+    $("#cat").innerHTML=grupos.length?`<div class="grupos">${grupos.map(g=>{const ls=lugares(g.ds);return `<div class="gfonte" style="--n:${Math.min(ls.length,3)}">
+      <div class="gc">${sigla(g.id)}<div><b>${esc(fonte(g.id)[1])}</b><small>${g.ds.length} dataset${g.ds.length>1?"s":""}</small></div></div>
+      <div class="dss">${ls.map(l=>{
+        if(l.lotes&&l.lotes.length>1){
+          const em=l.lotes.map(x=>(porDs.get(x.d.dataset)||{}).atualizadoEm).filter(Boolean).sort().pop();
+          return `<div class="ds duplo" style="--s:#5D6669"><span class="dn">${esc(l.base)}<span class="fmt">${fmtDe(l.d)}</span></span>
+            <div class="lotes">${l.lotes.map(x=>cartao(x.d,`<span class="sub">${esc(x.sub)}</span>`,"lote",false)).join("")}</div>
+            ${em?`<span class="quando" data-em="${esc(em)}"></span>`:`<span class="quando">ainda não foi classificado</span>`}</div>`;}
+        return cartao(l.d,`<span class="dn">${esc(l.d.nome||l.d.dataset)}<span class="fmt">${fmtDe(l.d)}</span></span>`,"",true);}).join("")}</div>
+    </div>`;}).join("")}</div>`:visiveis?`<div class="vazio-f">Não há datasets para estes filtros. <button type="button" class="limparF" style="font:inherit;font-weight:800;color:#B9B2FF;background:none;border:0;text-decoration:underline;cursor:pointer">Limpar os filtros</button></div>`:`<div class="hint">Ainda nenhum dataset registado.</div>`;
+    document.querySelectorAll(".limparF").forEach(b=>b.onclick=limparFiltros);}
   document.querySelectorAll("#cat .quando[data-em]").forEach(q=>{q.textContent="atualizado "+ha(q.dataset.em);});
 }
-function pintarAvisos(av){
-  const TAG={ENVIO_REJEITADO:["r","Rejeitado"],SELO_FRACO:["a","Selo Fraco"],SELO_DESATUALIZADO:["a","Desatualizado"],VALIDADE_A_EXPIRAR:["a","Preventivo"]};
-  $("#avisos").innerHTML=av.length?av.map(a=>`<div class="aviso"><div class="ah"><span class="tag ${(TAG[a.tipo]||["a"])[0]}">
-    ${(TAG[a.tipo]||["a","Aviso"])[1]}</span>${sigla(fonteDoDataset(a.dataset),1)}<b>${esc(a.destinatario)}</b><small>${ha(a.enviadoEm)}</small></div>
-    <p>${esc(a.texto.split(" Relatório:")[0]).replace(/\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g,"$1…")}</p></div>`).join("")
-    :`<div class="hint">Sem avisos. Os publicadores são avisados quando um envio é rejeitado, tem selo Fraco ou Desatualizado, ou o calendário está a expirar (RN10).</div>`;
+/* ---------- UC7.1 Filtrar indicadores: autoridade, vertical e selo; aplicam-se aos selos, aos envios e aos alertas */
+let filtro={aut:"",vert:"",selo:""}, visiveis=null, ultCat=[], ultAlertas=null, abaAlertas="abertos";
+(()=>{const q=new URLSearchParams(location.search);filtro={aut:q.get("autoridade")||"",vert:q.get("vertical")||"",selo:q.get("selo")||""};})();
+// os datasets que passam nos filtros (null: sem filtros)
+function datasetsVisiveis(cat){
+  if(!filtro.aut&&!filtro.vert&&!filtro.selo)return null;
+  const porDs=new Map(cat.map(c=>[c.dataset,c])), v=new Set();
+  fontesApi.forEach(f=>f.datasets.forEach(d=>{
+    if(filtro.aut&&f.id!==filtro.aut)return; if(filtro.vert&&d.vertical!==filtro.vert)return;
+    if(filtro.selo&&(porDs.get(d.dataset)||{}).selo!==filtro.selo)return; v.add(d.dataset);}));
+  return v;}
+function opcoesFiltros(){
+  const vs=[...new Set(fontesApi.flatMap(f=>f.datasets.map(d=>d.vertical)).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"pt"));
+  $("#fAut").innerHTML=`<option value="">Todas as autoridades</option>`+fontesApi.slice().sort((a,b)=>a.nome.localeCompare(b.nome,"pt")).map(f=>`<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join("");
+  $("#fVert").innerHTML=`<option value="">Todos os verticais</option>`+vs.map(v=>`<option>${esc(v)}</option>`).join("");
+  mostrarFiltros(); if(ultCat.length)aplicarFiltros();}
+function mostrarFiltros(){
+  $("#fAut").value=filtro.aut; $("#fVert").value=filtro.vert;
+  $("#fAut").classList.toggle("on",!!filtro.aut); $("#fVert").classList.toggle("on",!!filtro.vert);
+  document.querySelectorAll("#fSelo button").forEach(b=>b.classList.toggle("on",b.dataset.s===filtro.selo));}
+function pintarResultado(cat){
+  const tot=fontesApi.reduce((a,f)=>a+f.datasets.length,0);
+  $("#fRes").innerHTML=visiveis?`<b>${visiveis.size}</b> de ${tot} datasets · <button type="button" id="fLimpar">Limpar</button>`:`${tot} datasets`;
+  const b=$("#fLimpar"); if(b)b.onclick=limparFiltros;}
+function aplicarFiltros(){
+  const q=new URLSearchParams(); if(filtro.aut)q.set("autoridade",filtro.aut); if(filtro.vert)q.set("vertical",filtro.vert); if(filtro.selo)q.set("selo",filtro.selo);
+  history.replaceState(null,"",(q.toString()?"?"+q:location.pathname)+location.hash);
+  mostrarFiltros(); pintarCatalogo(ultCat); pintarLista(new Set()); if(ultAlertas)pintarAlertas(ultAlertas);}
+function limparFiltros(){filtro={aut:"",vert:"",selo:""};aplicarFiltros();}
+$("#fAut").onchange=()=>{filtro.aut=$("#fAut").value;aplicarFiltros();};
+$("#fVert").onchange=()=>{filtro.vert=$("#fVert").value;aplicarFiltros();};
+document.querySelectorAll("#fSelo button").forEach(b=>b.onclick=()=>{filtro.selo=b.dataset.s;aplicarFiltros();});
+
+/* ---------- UC7.3 Consultar alertas ativos: por resolver e resolvidos (um envio Bom ou Aceitável resolve-os) */
+const ALERTA={ENVIO_REJEITADO:["Envio rejeitado","#C0281D"],SELO_FRACO:["Selo Fraco","#D9530F"],SELO_DESATUALIZADO:["Selo Desatualizado","#5B47A8"],VALIDADE_A_EXPIRAR:["Validade a expirar","#B07D0C"]};
+const GRAVIDADE={BLOQUEANTE:"Bloqueante",IMPORTANTE:"Importante",AVISO:"Aviso"};
+function duracao(de,ate){const s=Math.max(0,((ate?new Date(ate):Date.now())-new Date(de))/1000);
+  return s<60?`${Math.round(s)} s`:s<3600?`${Math.round(s/60)} min`:s<86400?`${Math.round(s/3600)} h`:`${Math.round(s/86400)} dia${Math.round(s/86400)===1?"":"s"}`;}
+function itemAlerta(a){
+  const [tit,cor]=ALERTA[a.tipo]||[a.tipo,"#7B8588"], res=a.estado==="resolvido", fid=a.fonte||fonteDoDataset(a.dataset);
+  const velho=!res&&(Date.now()-new Date(a.criadoEm))>7*86400e3, n=a.envio?numEnvio(a.envio):"";
+  const motivo=String(a.motivo||"").split(" Relatório:")[0].replace(/\b([0-9a-f]{8})-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g,"$1…");
+  const det=[`<span>${a.ocorrencias} ocorrência${a.ocorrencias===1?"":"s"}</span>`];
+  if(a.email)det.push(`<span>email enviado a ${esc(a.email)}</span>`);
+  if(n)det.push(`<span>envio #${n} ›</span>`);
+  if(res)det.unshift(`<span class="resol">✓ resolvido há ${duracao(a.resolvidoEm)} pelo envio #${numEnvio(a.resolvidoPor)}${a.seloResolucao?` (${SELO[a.seloResolucao]}, ${a.pontuacaoResolucao})`:""}</span><span>esteve aberto ${duracao(a.criadoEm,a.resolvidoEm)}</span>`);
+  return `<div class="al-it${res?" res":""}" style="--g:${cor}" ${a.envio?`data-id="${esc(a.envio)}" tabindex="0" role="button"`:""} title="${a.envio?"Ver o relatório do envio que abriu o alerta":""}">
+   <span class="al-bar"></span><div><div class="al-l1"><b>${tit}</b><span class="al-gv">${GRAVIDADE[a.gravidade]||esc(a.gravidade||"")}</span><span>${esc(a.nomeDataset||a.dataset)} · ${esc(fonte(fid)[1])}</span></div>
+   <div class="al-l2">${esc(motivo)}</div><div class="al-l3">${det.join("")}</div></div>
+   <div class="al-ant">${res?"":`<b class="${velho?"velho":""}">${duracao(a.criadoEm)}</b>aberto`}</div></div>`;}
+function pintarAlertas(al){
+  const f=l=>visiveis?l.filter(a=>visiveis.has(a.dataset)):l, ab=f(al.abertos||[]), re=f(al.resolvidos||[]);
+  const tabs=`<div class="al-tabs" role="tablist">${[["abertos","Por resolver",ab.length,""],["resolvidos","Resolvidos",re.length,"cz"],["todos","Todos",null,""]]
+    .map(([k,t,nn,c])=>`<button type="button" role="tab" aria-selected="${abaAlertas===k}" data-a="${k}" class="${abaAlertas===k?"on":""}">${t}${nn?`<b class="${c}">${nn}</b>`:""}</button>`).join("")}</div>`;
+  let corpo;
+  if(abaAlertas==="abertos")corpo=ab.length?ab.map(itemAlerta).join("")+(re.length?`<div class="al-sub">Resolvidos recentemente</div>`+re.slice(0,2).map(itemAlerta).join(""):"")
+    :`<div class="hint">Não há problemas por resolver${visiveis?" nos datasets escolhidos":""}. Os alertas abrem quando um envio é rejeitado, fica com selo Fraco ou Desatualizado, ou os dados estão a expirar (RN10).</div>`;
+  else if(abaAlertas==="resolvidos")corpo=re.length?re.map(itemAlerta).join(""):`<div class="hint">Ainda nenhum alerta foi resolvido. Um alerta fica resolvido quando chega um envio Bom ou Aceitável do mesmo dataset.</div>`;
+  else corpo=ab.length+re.length?[...ab,...re].map(itemAlerta).join(""):`<div class="hint">Ainda não houve alertas.</div>`;
+  $("#avisos").innerHTML=tabs+corpo;
+  $("#avisos").querySelectorAll(".al-tabs button").forEach(b=>b.onclick=()=>{abaAlertas=b.dataset.a;pintarAlertas(al);});
+  $("#avisos").querySelectorAll(".al-it[data-id]").forEach(b=>{b.onclick=()=>abrir(b.dataset.id);b.onkeydown=ev=>{if(ev.key==="Enter")abrir(b.dataset.id);};});
 }
 
 /* ---------- detalhe (UC6.1) */
@@ -1393,7 +1574,7 @@ $("#pSw").onclick=async()=>{await fetch("/api/demo/portal/disponivel?valor="+(!p
 /* ---------- arranque */
 async function iniciar(){
   montarEstacoes(); pintarLog();
-  try{const fs=await j("/api/fontes"); fontesApi=fs; $("#fonte").innerHTML=fs.map(f=>`<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join(""); pintarEscolha(); siglaFonte();}catch(e){}
+  try{const fs=await j("/api/fontes"); fontesApi=fs; opcoesFiltros(); $("#fonte").innerHTML=fs.map(f=>`<option value="${esc(f.id)}">${esc(f.nome)}</option>`).join(""); pintarEscolha(); siglaFonte();}catch(e){}
   $("#fonte").onchange=siglaFonte;
   pintarExemplos();
   const drop=$("#drop"), file=$("#file");

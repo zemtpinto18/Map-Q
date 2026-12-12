@@ -19,7 +19,7 @@ import pt.uminho.mapq.avaliacao.gtfs.VerificacaoGtfs.Coletor;
 
 /**
  * Rota CSV (DC3): as cinco verificações (UC2.1 a UC2.5) com as regras do RFC 4180. Ver a tabela de regras no README
- * (S01 a S10, A01 e A02).
+ * (S01 a S11, A01 e A02).
  */
 public final class ValidadorCsv {
 
@@ -71,6 +71,20 @@ public final class ValidadorCsv {
         for (int j = 0; j < cab.length && j < primeira.length; j++) {
             numerica[j] = VerificacoesComuns.NUMERO.matcher(primeira[j].trim()).matches() && j != colLat && j != colLon;
         }
+        // colunas que têm valor em pelo menos uma linha: uma coluna sempre vazia é um campo opcional que não se usa
+        // (S11, Aviso), e não um valor em falta em cada linha (S03)
+        boolean[] temValor = new boolean[cab.length];
+        for (int i = 1; i < ultima; i++) {
+            String[] v = partir(linhas[i], sep);
+            for (int j = 0; j < v.length && j < cab.length; j++) {
+                temValor[j] |= !v[j].isBlank();
+            }
+        }
+        for (int j = 0; j < cab.length; j++) {
+            if (!temValor[j] && !cab[j].isEmpty()) {
+                c.add(Falha.aviso(Dimensao.COMPLETUDE, "S11", "", 1, "A coluna " + cab[j] + " não tem dados em nenhuma linha"));
+            }
+        }
         LocalDate validade = null;
         String anterior = null;
         for (int i = 1; i < ultima; i++) {
@@ -92,7 +106,9 @@ public final class ValidadorCsv {
                 String x = v[j].trim();
                 // UC2.1: valores em falta
                 if (x.isEmpty()) {
-                    c.add(Falha.importante(Dimensao.COMPLETUDE, "S03", "", n, "Falta o valor da coluna " + cab[j]));
+                    if (temValor[j]) {
+                        c.add(Falha.importante(Dimensao.COMPLETUDE, "S03", "", n, "Falta o valor da coluna " + cab[j]));
+                    }
                     continue;
                 }
                 // UC2.2: horas, números e coordenadas
