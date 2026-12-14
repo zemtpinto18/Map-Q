@@ -535,6 +535,65 @@ Rede de Transporte Público (`geoeub.kml`):
   `exemplos/reais/braga-tub.zip`, no grupo "Reais" do painel e no `demo.sh`, enviado depois dos exemplos de Braga:
   o último selo do dataset fica Desatualizado.
 
+## 6. Guião do M3: os filters só comunicam por tópicos
+
+O guião do M3 pede que cada filter seja uma rota autónoma, que os filters só comuniquem por tópicos Kafka ("uma rota
+não chama outra diretamente nem lê o que outra escreveu na base de dados") e que nenhum repositório seja escrito
+por dois filters. Três pontos do protótipo não cumpriam isto e foram corrigidos.
+
+### 6.1 A F4 recebe as falhas na mensagem
+- *Antes*: a F3 gravava as falhas e a F4 ia buscá-las à base de dados (`BaseDados.falhasDoEnvio`); a F4 lia também
+  o Arquivo de envios para calcular a regularidade (`intervalosAteEnvio`). A base de dados servia de canal entre
+  filters (anti-padrão).
+- *Agora*: `validacaoConcluida` passa à versão 2 e leva as regras que falharam (`regrasEmFalha`: regra, dimensão,
+  gravidade, número de ocorrências e um exemplo), o instante da receção e os intervalos da regularidade. Chega
+  porque a pontuação conta regras e não ocorrências (RN11); as ocorrências completas, com ficheiro e linha, ficam nos
+  Resultados de qualidade para o relatório do envio. Os intervalos são calculados pela F1, dona do Arquivo de
+  envios, e seguem em `envioRegistado` (versão 2). Uma mensagem da versão 1 vai para o tópico `rejeitados`.
+- *Onde*: `Mensagens` (`EnvioRegistado`, `RegraEmFalha`, `ValidacaoConcluida`), `RotasRececao.receber`,
+  `RotasValidacao.regrasEmFalha`, `RotasClassificacao.classificar`. Teste: `FiltrosMensagensTest`.
+
+### 6.2 A resolução dos alertas passa para a F6
+- *Antes*: a F6 abria os alertas e a F4 resolvia-os, escrevendo diretamente no Registo de alertas.
+- *Agora*: a F4 publica no tópico `falhas` uma mensagem `resolucaoDeAlertas` com os tipos de problema que o envio já
+  não tem, e é a F6 que resolve os alertas. Só a F6 escreve no Registo de alertas. Para saber que alertas são
+  anteriores ao envio sem ir ao Arquivo de envios, o instante da receção segue nas mensagens (`falhaDeQualidade`
+  versão 3) e fica no alerta (coluna `envio_recebido_em`).
+- *Onde*: `Mensagens.ResolucaoDeAlertas`, `RotasClassificacao`, `RotasAlertas.gerarAlerta`,
+  `BaseDados.registarAlerta`/`resolverAlertas`, `db/schema.sql`.
+
+### 6.3 Entre a F6 e a F7 há um tópico
+- *Antes*: a F6 passava o alerta à F7 por uma fila em memória do Camel (`seda:avisar`), como na Tabela 33 do M2.
+- *Agora*: a F6 escreve `alertaAberto` no tópico `avisos` e a F7 lê-o com o seu grupo de consumidores
+  (`mapq-notificacao`). A F7 passa a ser um filter autónomo, e um aviso já não se perde se o nó de alertas parar
+  entre o registo do alerta e o aviso. A F7 é idempotente pelo alerta: uma mensagem repetida não volta a avisar.
+- *Onde*: `Mensagens.AlertaAberto`, `Topicos.AVISOS`, `RotasAlertas`, `BaseDados.registarAvisos`,
+  `docker-compose.yml` (tópico `avisos`).
+
+É preciso recriar a base de dados (`docker compose down -v`) por causa da coluna nova.
+
+## 7. Guião do M3: o que o protótipo tem de mostrar
+
+### 7.1 Tópicos, períodos e limites fora do código
+- *Antes*: os nomes dos tópicos e as esperas estavam em constantes no código.
+- *Agora*: cada filter lê os tópicos de entrada e de saída de variáveis de ambiente (`TOPICO_F4_SAIDA`, etc.), e as
+  esperas e o número de mensagens lidas de cada vez também. Os valores do M2 ficam como omissão. Mudar o caminho de
+  uma mensagem passa a ser só configuração, e é isso que o teste de recombinação usa.
+- *Onde*: `Topicos.topico`/`rejeitados`, as classes `Rotas*`, `ErrosPassageiros`, `docker-compose.yml` (`x-mapq`).
+
+### 7.2 Teste de recombinação
+- Filter novo F8 Auditar (`auditoria/RotasAuditoria`, `NoAuditoria`), entre a F4 e a F5. Entra e sai só por
+  configuração (`docker-compose.recombinar.yml`); o `recombinar.sh` mostra o pipeline com e sem a F8 e o diff do
+  commit que a acrescentou, que não toca em nenhum filter existente.
+
+### 7.3 Rastreabilidade nos registos
+- Todos os registos de um envio levam o seu identificador; `seguir.sh <id>` junta as linhas de todos os serviços
+  por ordem de tempo.
+
+### 7.4 Testes automáticos por filter
+- Testes das rotas de cada filter com mensagens válidas e inválidas (`src/test/java/pt/uminho/mapq/rotas`). As
+  classes `BaseDados` e `ClienteEstadoEnvio` deixaram de ser `final`, para os testes as poderem substituir.
+
 ## O que continua fora (simplificações assumidas)
 
 - Escalamento de alertas (UC5.3) e alerta de dataset sem envios há 30 dias (RN08): precisam do nó de tarefas

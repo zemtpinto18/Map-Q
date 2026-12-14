@@ -34,6 +34,26 @@ x-mapq: &mapq
     # endereço público do MAP-Q (o balanceador): ligação para o ficheiro de cada versão publicada e para o relatório
     MAPQ_URL_PUBLICO: http://localhost:8081
     MAX_TAMANHO_MB: "100"
+    # Ligações do pipeline (os pipes do M2): o tópico de onde cada filter lê e para onde escreve. Recombinar o
+    # pipeline (inserir, retirar ou trocar um filter) é mudar estas linhas, sem alterar o código dos filters
+    # (ver docker-compose.recombinar.yml).
+    TOPICO_F1_SAIDA: envios
+    TOPICO_F3_ENTRADA: envios
+    TOPICO_F3_SAIDA: validados
+    TOPICO_F4_ENTRADA: validados
+    TOPICO_F4_SAIDA: prontos-a-publicar
+    TOPICO_F4_FALHAS: falhas
+    TOPICO_F5_ENTRADA: prontos-a-publicar
+    TOPICO_F6_ENTRADA: falhas
+    TOPICO_F6_SAIDA: avisos
+    TOPICO_F7_ENTRADA: avisos
+    TOPICO_REJEITADOS: rejeitados
+    # períodos e limites: mensagens lidas de cada vez, espera antes de repetir uma mensagem que falhou por um serviço
+    # em baixo, e espera inicial e máxima entre as novas tentativas de publicação no portal (DC7)
+    KAFKA_MAX_POLL_RECORDS: "5"
+    ESPERA_FALHA_MS: "2000"
+    PUBLICACAO_ESPERA_INICIAL_MS: "2000"
+    PUBLICACAO_ESPERA_MAXIMA_MS: "30000"
     JAVA_TOOL_OPTIONS: -Xmx128m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=32m
   depends_on: &mapq-deps
     kafka-topicos:
@@ -153,7 +173,7 @@ services:
     entrypoint: ["/bin/bash", "-c"]
     command:
       - |
-        for t in envios tempo-real validados prontos-a-publicar atualizacoes-de-selo tarefas-agendadas falhas pedidos-de-email; do
+        for t in envios tempo-real validados prontos-a-publicar atualizacoes-de-selo tarefas-agendadas falhas avisos pedidos-de-email; do
           /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists \
             --topic "$$t" --partitions 12 --replication-factor 3 || exit 1
         done

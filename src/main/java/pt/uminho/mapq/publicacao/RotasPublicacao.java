@@ -47,6 +47,13 @@ public class RotasPublicacao extends RouteBuilder {
     private static final String PASSO_METADADOS = "atualizar os metadados";
     private static final String PASSO_ESTADO = "marcar como publicado";
 
+    /** DC7: espera inicial e máxima entre novas tentativas (PUBLICACAO_ESPERA_INICIAL_MS e _MAXIMA_MS). */
+    private static final long ESPERA_INICIAL_MS = Long.parseLong(Config.env("PUBLICACAO_ESPERA_INICIAL_MS", "2000"));
+    private static final long ESPERA_MAXIMA_MS = Long.parseLong(Config.env("PUBLICACAO_ESPERA_MAXIMA_MS", "30000"));
+
+    /** De onde a F5 lê (TOPICO_F5_ENTRADA; por omissão, prontos-a-publicar). */
+    private static final String ENTRADA = Topicos.topico("F5_ENTRADA", Topicos.PRONTOS_A_PUBLICAR);
+
     private final ClienteEstadoEnvio estado;
 
     public RotasPublicacao(ClienteEstadoEnvio estado) {
@@ -59,10 +66,10 @@ public class RotasPublicacao extends RouteBuilder {
         // (2 s, 4 s, 8 s... até 30 s), sem limite
         onException(HttpOperationFailedException.class, IOException.class)
                 .maximumRedeliveries(-1)
-                .redeliveryDelay(2000)
+                .redeliveryDelay(ESPERA_INICIAL_MS)
                 .useExponentialBackOff()
                 .backOffMultiplier(2.0)
-                .maximumRedeliveryDelay(30000)
+                .maximumRedeliveryDelay(ESPERA_MAXIMA_MS)
                 .retryAttemptedLogLevel(LoggingLevel.WARN)
                 .onRedelivery(this::marcarAguardar);
 
@@ -77,11 +84,11 @@ public class RotasPublicacao extends RouteBuilder {
                 .handled(true)
                 .process(e -> paraRejeitados(e))
                 .marshal().json()
-                .to(Topicos.produzir(Topicos.REJEITADOS));
+                .to(Topicos.produzir(Topicos.rejeitados()));
 
         // as novas tentativas seguram a leitura do tópico: dá-se ao consumidor até 15 min antes de o Kafka
         // o considerar parado (com o portal em baixo, os envios seguintes ficam na fila, sem se perderem)
-        from(Topicos.consumir(Topicos.PRONTOS_A_PUBLICAR, "mapq-publicacao", "maxPollRecords=1&maxPollIntervalMs=900000"))
+        from(Topicos.consumir(ENTRADA, "mapq-publicacao", "maxPollRecords=1&maxPollIntervalMs=900000"))
                 .routeId("F5-publicar")
                 .setProperty("original", body())
                 .unmarshal().json(JsonLibrary.Jackson, ProntoAPublicar.class)
@@ -164,8 +171,8 @@ public class RotasPublicacao extends RouteBuilder {
         Throwable causa = e.getProperty(Exchange.EXCEPTION_CAUGHT, Throwable.class);
         String motivo = causa == null ? "erro desconhecido"
                 : causa.getClass().getSimpleName() + (causa.getMessage() == null ? "" : ": " + causa.getMessage());
-        LOG.warn("Mensagem do tópico prontos-a-publicar posta nos rejeitados: {}", motivo);
-        MensagemRejeitada m = MensagemRejeitada.de(Topicos.PRONTOS_A_PUBLICAR, "F5 Publicar", motivo,
+        LOG.warn("Mensagem do tópico {} posta nos rejeitados: {}", ENTRADA, motivo);
+        MensagemRejeitada m = MensagemRejeitada.de(ENTRADA, "F5 Publicar", motivo,
                 e.getProperty("original", String.class));
         e.getIn().setBody(m);
         Topicos.prepararEnvio(e);

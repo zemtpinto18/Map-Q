@@ -33,6 +33,12 @@ import pt.uminho.mapq.comum.Topicos;
  */
 public class RotasRececao extends RouteBuilder {
 
+    /** Máximo de intervalos de regularidade que as regras de qualidade aceitam (RegrasQualidade, 1 a 24). */
+    static final int MAX_INTERVALOS = 24;
+
+    /** Para onde a F1 escreve (TOPICO_F1_SAIDA; por omissão, envios). */
+    private final String saida = Topicos.topico("F1_SAIDA", Topicos.ENVIOS);
+
     private static final Logger LOG = LoggerFactory.getLogger(RotasRececao.class);
 
     private final BaseDados bd;
@@ -70,8 +76,8 @@ public class RotasRececao extends RouteBuilder {
                     .setBody(exchangeProperty("evento"))
                     .process(Topicos::prepararEnvio)
                     .marshal().json()
-                    .to(Topicos.produzir(Topicos.ENVIOS))
-                    .log("Envio ${exchangeProperty.idEnvio} registado e entregue no tópico envios")
+                    .to(Topicos.produzir(saida))
+                    .log("Envio ${exchangeProperty.idEnvio} registado e entregue no tópico " + saida)
                     .process(e -> {
                         e.getMessage().removeHeaders("*");
                         e.getMessage().setHeader(Exchange.HTTP_RESPONSE_CODE, 202);
@@ -194,7 +200,11 @@ public class RotasRececao extends RouteBuilder {
         bd.registarEnvio(id, fonte.get(), dataset.get(), formato.get(), referencia, nome, dados.length);
 
         e.setProperty("idEnvio", id);
-        e.setProperty("evento", EnvioRegistado.de(id, fonte.get().id(), dataset.get(), formato.get(), referencia, nome));
+        // RN08: intervalos entre os envios do dataset, lidos do Arquivo de envios (repositório da F1) e passados na
+        // mensagem, para a F4 calcular a regularidade sem ler a base de dados (os filters só comunicam por tópicos)
+        List<Integer> intervalos = bd.intervalosAteEnvio(id, MAX_INTERVALOS);
+        e.setProperty("evento", EnvioRegistado.de(id, fonte.get().id(), dataset.get(), formato.get(), referencia, nome,
+                intervalos));
         Map<String, Object> resposta = new LinkedHashMap<>();
         resposta.put("id", id);
         resposta.put("estado", EstadoEnvio.EM_VALIDACAO.descricao());

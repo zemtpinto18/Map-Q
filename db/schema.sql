@@ -148,6 +148,7 @@ CREATE TABLE alertas (
     ultima_ocorrencia_em TIMESTAMPTZ NOT NULL DEFAULT now(),
     resolvido_em         TIMESTAMPTZ,             -- quando chegou o envio que resolveu o problema
     resolvido_por        TEXT,                    -- esse envio (Bom ou Aceitável; na RN10, com a validade em dia)
+    envio_recebido_em    TIMESTAMPTZ,             -- receção do envio mais recente do alerta (vem na mensagem falhaDeQualidade)
     escalado             BOOLEAN NOT NULL DEFAULT FALSE  -- UC5.3 (escalamento), fora deste cenário
 );
 CREATE INDEX alertas_abertos ON alertas (dataset, chave) WHERE estado = 'aberto';

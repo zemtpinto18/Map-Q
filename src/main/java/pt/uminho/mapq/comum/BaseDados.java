@@ -33,7 +33,7 @@ import pt.uminho.mapq.avaliacao.RegrasQualidade;
  * Acesso aos objetos de dados do 4SRS na base de dados relacional (PostgreSQL), por JDBC.
  * Cada método diz que objeto de dados lê ou escreve. Os Resultados de qualidade só são acrescentados (DC8).
  */
-public final class BaseDados {
+public class BaseDados {
 
     public record Fonte(String id, String nome, String contacto) {
     }
@@ -521,32 +521,25 @@ public final class BaseDados {
     }
 
     /**
-     * UC7.3: um envio publicado resolve os alertas abertos do seu dataset que deixaram de se verificar. Com selo Bom
-     * ou Aceitável, os de envio rejeitado e selo Fraco ou Desatualizado; com a validade em dia (sem as regras A01 e
-     * A02), o de validade a expirar (RN10). Devolve quantos alertas foram resolvidos.
+     * UC7.3: o envio indicado, recebido no instante indicado, já não tem os problemas dos tipos indicados, e por isso
+     * resolve os alertas abertos desses tipos no dataset que vieram de envios recebidos antes dele (uma mensagem
+     * repetida de um envio antigo não resolve um alerta mais recente). Só a F6 escreve no Registo de alertas: a F4
+     * pede a resolução pela mensagem resolucaoDeAlertas.
      */
-    public int resolverAlertas(String dataset, String envioId, boolean bomOuAceitavel, boolean validadeEmDia)
+    public int resolverAlertas(String dataset, String envioId, List<String> tipos, String recebidoEm)
             throws SQLException {
-        List<String> tipos = new ArrayList<>();
-        if (bomOuAceitavel) {
-            tipos.addAll(List.of("ENVIO_REJEITADO", "SELO_FRACO", "SELO_DESATUALIZADO"));
-        }
-        if (validadeEmDia) {
-            tipos.add("VALIDADE_A_EXPIRAR");
-        }
-        if (tipos.isEmpty()) {
+        if (tipos == null || tipos.isEmpty() || recebidoEm == null) {
             return 0;
         }
-        // só alertas de envios anteriores a este (uma mensagem repetida de um envio antigo não resolve nada)
-        String sql = "UPDATE alertas a SET estado = 'resolvido', resolvido_em = now(), resolvido_por = ? "
-                + "WHERE a.dataset = ? AND a.estado = 'aberto' AND a.tipo = ANY (?) AND a.envio_id <> ? "
-                + "AND (SELECT recebido_em FROM envios WHERE id = a.envio_id) < (SELECT recebido_em FROM envios WHERE id = ?)";
+        String sql = "UPDATE alertas SET estado = 'resolvido', resolvido_em = now(), resolvido_por = ? "
+                + "WHERE dataset = ? AND estado = 'aberto' AND tipo = ANY (?) AND envio_id <> ? "
+                + "AND envio_recebido_em < ?::timestamptz";
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, envioId);
             ps.setString(2, dataset);
             ps.setArray(3, c.createArrayOf("text", tipos.toArray()));
             ps.setString(4, envioId);
-            ps.setString(5, envioId);
+            ps.setString(5, recebidoEm);
             return ps.executeUpdate();
         }
     }
@@ -651,7 +644,7 @@ public final class BaseDados {
      * @param chave o que identifica "o mesmo problema" (o tipo e, numa rejeição, o motivo)
      */
     public Optional<Long> registarAlerta(String envioId, String fonte, String dataset, String tipo, String gravidade,
-                                         String chave, String motivo) throws SQLException {
+                                         String chave, String motivo, String recebidoEm) throws SQLException {
         try (Connection c = ligar()) {
             c.setAutoCommit(false);
             try {
@@ -682,13 +675,16 @@ public final class BaseDados {
                 if (existente != null) {
                     id = existente;
                     try (PreparedStatement ps = c.prepareStatement("UPDATE alertas SET ocorrencias = ocorrencias + 1, "
-                            + "ultima_ocorrencia_em = now() WHERE id = ?")) {
-                        ps.setLong(1, id);
+                            + "ultima_ocorrencia_em = now(), envio_recebido_em = GREATEST(envio_recebido_em, "
+                            + "?::timestamptz) WHERE id = ?")) {
+                        ps.setString(1, recebidoEm);
+                        ps.setLong(2, id);
                         ps.executeUpdate();
                     }
                 } else {
                     try (PreparedStatement ps = c.prepareStatement("INSERT INTO alertas (envio_id, fonte, dataset, tipo, "
-                            + "gravidade, chave, motivo) VALUES (?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
+                            + "gravidade, chave, motivo, envio_recebido_em) VALUES (?, ?, ?, ?, ?, ?, ?, ?::timestamptz)",
+                            Statement.RETURN_GENERATED_KEYS)) {
                         ps.setString(1, envioId);
                         ps.setString(2, fonte);
                         ps.setString(3, dataset);
@@ -696,6 +692,7 @@ public final class BaseDados {
                         ps.setString(5, gravidade);
                         ps.setString(6, chave);
                         ps.setString(7, motivo);
+                        ps.setString(8, recebidoEm);
                         ps.executeUpdate();
                         try (ResultSet rs = ps.getGeneratedKeys()) {
                             rs.next();
@@ -719,14 +716,47 @@ public final class BaseDados {
         }
     }
 
-    public void registarAviso(long alertaId, String destinatario, String canal, String texto) throws SQLException {
-        try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO avisos (alerta_id, destinatario, canal, texto) VALUES (?, ?, ?, ?)")) {
-            ps.setLong(1, alertaId);
-            ps.setString(2, destinatario);
-            ps.setString(3, canal);
-            ps.setString(4, texto);
-            ps.executeUpdate();
+    /**
+     * UC5.2: regista o email (simulado) e a entrada na Caixa de avisos de um alerta, numa só transação. Devolve
+     * falso se o alerta já tinha avisos (mensagem alertaAberto repetida): a F7 é idempotente pelo alerta.
+     */
+    public boolean registarAvisos(long alertaId, String destinatario, String fonte, String texto) throws SQLException {
+        try (Connection c = ligar()) {
+            c.setAutoCommit(false);
+            try {
+                try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM alertas WHERE id = ? FOR UPDATE")) {
+                    ps.setLong(1, alertaId);
+                    ps.executeQuery().close();
+                }
+                try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM avisos WHERE alerta_id = ?")) {
+                    ps.setLong(1, alertaId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        if (rs.next()) {
+                            c.rollback();
+                            return false;
+                        }
+                    }
+                }
+                try (PreparedStatement ps = c.prepareStatement(
+                        "INSERT INTO avisos (alerta_id, destinatario, canal, texto) VALUES (?, ?, ?, ?)")) {
+                    ps.setLong(1, alertaId);
+                    ps.setString(2, destinatario);
+                    ps.setString(3, "email");
+                    ps.setString(4, texto);
+                    ps.addBatch();
+                    ps.setLong(1, alertaId);
+                    ps.setString(2, fonte);
+                    ps.setString(3, "caixa-de-avisos");
+                    ps.setString(4, texto);
+                    ps.addBatch();
+                    ps.executeBatch();
+                }
+                c.commit();
+                return true;
+            } catch (SQLException e) {
+                c.rollback();
+                throw e;
+            }
         }
     }
 

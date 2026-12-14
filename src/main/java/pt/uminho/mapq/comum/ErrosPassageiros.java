@@ -27,8 +27,8 @@ public final class ErrosPassageiros {
     private ErrosPassageiros() {
     }
 
-    /** Espera antes de devolver ao tópico uma mensagem que falhou por um serviço em baixo. */
-    public static final long ESPERA_MS = 2000;
+    /** Espera antes de devolver ao tópico uma mensagem que falhou por um serviço em baixo (ESPERA_FALHA_MS). */
+    public static final long ESPERA_MS = Long.parseLong(Config.env("ESPERA_FALHA_MS", "2000"));
 
     /**
      * Diz se a falha (ou uma das suas causas) é passageira: base de dados (SQLException de ligação), ligação de rede a

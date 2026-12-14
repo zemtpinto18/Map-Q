@@ -44,6 +44,40 @@ Se o computador tiver pouca memória, pode correr com uma réplica de cada nó:
 docker compose up --build --scale web=1 --scale rececao=1 --scale validacao=1 --scale publicacao=1 --scale alertas=1
 ```
 
+Para seguir um envio em todos os nós pelos registos (logs), com o identificador que o `demo.sh` mostra:
+
+```bash
+./seguir.sh <id-do-envio>          # linhas de todos os serviços com esse id, por ordem de tempo
+```
+
+### Configuração fora do código
+
+Os nomes dos tópicos, os períodos e os limites leem-se de variáveis de ambiente (bloco `x-mapq` do
+`docker-compose.yml`). Sem a variável, fica o valor do M2.
+
+| Variável | Omissão | Para que serve |
+|---|---|---|
+| `TOPICO_F1_SAIDA` | `envios` | tópico onde a F1 entrega o envio |
+| `TOPICO_F3_ENTRADA` / `TOPICO_F3_SAIDA` | `envios` / `validados` | tópicos da F3 |
+| `TOPICO_F4_ENTRADA` / `TOPICO_F4_SAIDA` / `TOPICO_F4_FALHAS` | `validados` / `prontos-a-publicar` / `falhas` | tópicos da F4 |
+| `TOPICO_F5_ENTRADA` | `prontos-a-publicar` | tópico da F5 |
+| `TOPICO_F6_ENTRADA` / `TOPICO_F6_SAIDA` / `TOPICO_F7_ENTRADA` | `falhas` / `avisos` / `avisos` | tópicos da F6 e da F7 |
+| `TOPICO_REJEITADOS` | `rejeitados` | mensagens que um filter não consegue ler |
+| `KAFKA_MAX_POLL_RECORDS` | `5` | mensagens lidas de cada vez por consumidor |
+| `ESPERA_FALHA_MS` | `2000` | espera antes de repetir depois de uma falha passageira |
+| `PUBLICACAO_ESPERA_INICIAL_MS` / `PUBLICACAO_ESPERA_MAXIMA_MS` | `2000` / `30000` | esperas da F5 quando o Portal MAP não responde |
+
+### Teste de recombinação
+
+```bash
+./recombinar.sh
+```
+
+Acrescenta um filter novo, a F8 Auditar, entre a F4 e a F5, sem mudar o código dos outros filters: a F4 passa a
+escrever no tópico `auditoria` (só configuração, em `docker-compose.recombinar.yml`), a F8 lê esse tópico, regista o
+envio e entrega-o em `prontos-a-publicar`. O script envia um ficheiro com a F8, retira-a e envia outro, e no fim mostra
+os ficheiros que o commit da F8 acrescentou (nenhum filter existente foi alterado).
+
 Sem Docker, com Kafka e PostgreSQL já a correr: `mvn package` e depois `java -jar target/mapq.jar`
 (corre todos os nós num só processo e guarda os ficheiros numa pasta; ver as variáveis em `Config.java`).
 
@@ -68,10 +102,11 @@ O balanceador envia `/api/envios` para as réplicas do nó de receção, recusa 
 falam com o Gestor do estado do envio) e envia o resto para as réplicas do servidor web.
 
 Tópicos criados no cluster Kafka: `envios`, `tempo-real`, `validados`, `prontos-a-publicar`,
-`atualizacoes-de-selo`, `tarefas-agendadas`, `falhas`, `pedidos-de-email` e `rejeitados` (12 partições,
+`atualizacoes-de-selo`, `tarefas-agendadas`, `falhas`, `avisos`, `pedidos-de-email` e `rejeitados` (12 partições,
 3 cópias; `rejeitados` guarda as mensagens 30 dias). O C1 usa `envios`, `validados`, `prontos-a-publicar`,
-`falhas` e `rejeitados`; os outros ficam prontos para os outros cenários. Entre F6 e F7 não há tópico: como no
-M2, a mensagem avisar(alerta) é assíncrona dentro do nó de alertas (fila `seda` do Camel).
+`falhas`, `avisos` e `rejeitados`; os outros ficam prontos para os outros cenários. Os filters só comunicam por
+estes tópicos: nenhuma rota chama outra nem lê da base de dados o que outra escreveu (ver
+`docs/ALTERACOES_M3.md`, secção 6).
 
 ## O que a demonstração mostra
 
@@ -303,3 +338,8 @@ impressão do browser (escolher "Guardar como PDF") e regista a exportação. Os
 `mvn test` corre os testes do núcleo (validação, regras do selo, pontuação, identificação do formato, leitura
 dos ficheiros GTFS, falhas passageiras e permanentes e transições de estado), que não precisam de Kafka nem de
 base de dados. Também correm dentro do `docker compose up --build`, ao compilar a imagem.
+
+Os testes das rotas (`src/test/java/pt/uminho/mapq/rotas`) correm cada filter (F1, F3, F4, F5, F6, F7 e F8) com uma
+mensagem válida e uma inválida. A rota corre num contexto Camel próprio, com os tópicos Kafka, o Portal MAP e a
+base de dados simulados (`Bancada` e `Falsos`), e verifica-se o que o filter escreve em cada tópico de saída: uma
+mensagem válida vai para o tópico seguinte, e uma mensagem que não se lê vai para `rejeitados`.

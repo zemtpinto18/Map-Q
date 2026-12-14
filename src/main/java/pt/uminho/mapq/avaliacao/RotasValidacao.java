@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.camel.Exchange;
 import org.apache.camel.Processor;
@@ -30,6 +32,7 @@ import pt.uminho.mapq.comum.BaseDados;
 import pt.uminho.mapq.comum.ErrosPassageiros;
 import pt.uminho.mapq.comum.Mensagens.EnvioRegistado;
 import pt.uminho.mapq.comum.Mensagens.MensagemRejeitada;
+import pt.uminho.mapq.comum.Mensagens.RegraEmFalha;
 import pt.uminho.mapq.comum.Mensagens.ValidacaoConcluida;
 import pt.uminho.mapq.comum.Topicos;
 
@@ -50,6 +53,9 @@ public class RotasValidacao extends RouteBuilder {
 
     private static final Logger LOG = LoggerFactory.getLogger(RotasValidacao.class);
 
+    /** De onde a F3 lê e para onde escreve (TOPICO_F3_ENTRADA e TOPICO_F3_SAIDA; por omissão, envios e validados). */
+    private final String entrada = Topicos.topico("F3_ENTRADA", Topicos.ENVIOS);
+    private final String saida = Topicos.topico("F3_SAIDA", Topicos.VALIDADOS);
     private static final String FALHAS = "falhas";
     private static final String BLOQUEANTE = "bloqueante";
     private static final String DADOS = "dados";
@@ -71,7 +77,7 @@ public class RotasValidacao extends RouteBuilder {
         // as falhas são tratadas pelo doTry/doCatch da rota F3 (ver tratarFalha)
         errorHandler(noErrorHandler());
 
-        from(Topicos.consumir(Topicos.ENVIOS, "mapq-validacao")).routeId("F3-validar")
+        from(Topicos.consumir(entrada, "mapq-validacao")).routeId("F3-validar")
                 .setProperty("original", body())
                 .doTry()
                     .unmarshal().json(JsonLibrary.Jackson, EnvioRegistado.class)
@@ -196,8 +202,23 @@ public class RotasValidacao extends RouteBuilder {
         e.removeProperty(DADOS);
         e.setProperty("resumo", "Validação concluída: " + envio.id() + " com " + falhas.size() + " falhas"
                 + (bloqueante ? " (bloqueante)" : ""));
-        e.setProperty(DESTINO, Topicos.VALIDADOS);
-        e.getIn().setBody(ValidacaoConcluida.de(envio, regras.versao(), falhas.size(), bloqueante));
+        e.setProperty(DESTINO, saida);
+        e.getIn().setBody(ValidacaoConcluida.de(envio, regras.versao(), falhas.size(), bloqueante,
+                regrasEmFalha(falhas)));
+    }
+
+    /**
+     * As falhas agrupadas por regra, pela ordem em que aparecem: o que a F4 precisa para classificar, sem ir à base
+     * de dados (a pontuação conta regras e não ocorrências).
+     */
+    static List<RegraEmFalha> regrasEmFalha(List<Falha> falhas) {
+        Map<String, RegraEmFalha> porRegra = new LinkedHashMap<>();
+        for (Falha f : falhas) {
+            porRegra.merge(f.regra(), new RegraEmFalha(f.regra(), f.dimensao().name(), f.gravidade().name(), 1,
+                    f.mensagem()), (a, b) -> new RegraEmFalha(a.regra(), a.dimensao(), a.gravidade(),
+                    a.ocorrencias() + 1, a.exemplo()));
+        }
+        return new ArrayList<>(porRegra.values());
     }
 
     /**
@@ -210,7 +231,7 @@ public class RotasValidacao extends RouteBuilder {
         String motivo = causa == null ? "erro desconhecido"
                 : causa.getClass().getSimpleName() + (causa.getMessage() == null ? "" : ": " + causa.getMessage());
         if (ErrosPassageiros.passageira(causa)) {
-            LOG.warn("Falha passageira ao validar ({}); a mensagem volta ao tópico envios", motivo);
+            LOG.warn("Falha passageira ao validar ({}); a mensagem volta ao tópico {}", motivo, entrada);
             Thread.sleep(ErrosPassageiros.ESPERA_MS);
             throw causa instanceof Exception ex ? ex : new IllegalStateException(causa);
         }
@@ -218,10 +239,10 @@ public class RotasValidacao extends RouteBuilder {
         e.removeProperty(FEED);
         EnvioRegistado envio = e.getProperty("envio", EnvioRegistado.class);
         if (envio == null) {
-            LOG.warn("Mensagem ilegível no tópico envios, posta nos rejeitados: {}", motivo);
-            e.setProperty(DESTINO, Topicos.REJEITADOS);
+            LOG.warn("Mensagem ilegível no tópico {}, posta nos rejeitados: {}", entrada, motivo);
+            e.setProperty(DESTINO, Topicos.rejeitados());
             e.setProperty("resumo", "Mensagem ilegível posta no tópico rejeitados");
-            e.getIn().setBody(MensagemRejeitada.de(Topicos.ENVIOS, "F3 Validar", motivo,
+            e.getIn().setBody(MensagemRejeitada.de(entrada, "F3 Validar", motivo,
                     e.getProperty("original", String.class)));
             return;
         }
@@ -231,8 +252,8 @@ public class RotasValidacao extends RouteBuilder {
         Falha p01 = Falha.bloqueante(Dimensao.CONFORMIDADE, "P01", "",
                 "Não foi possível validar o ficheiro (" + motivo + "). Verifique o ficheiro e envie-o de novo.");
         bd.gravarResultados(envio.id(), versao, List.of(p01));
-        e.setProperty(DESTINO, Topicos.VALIDADOS);
+        e.setProperty(DESTINO, saida);
         e.setProperty("resumo", "Validação impossível: " + envio.id() + " segue como rejeitado (P01)");
-        e.getIn().setBody(ValidacaoConcluida.de(envio, versao, 1, true));
+        e.getIn().setBody(ValidacaoConcluida.de(envio, versao, 1, true, regrasEmFalha(List.of(p01))));
     }
 }

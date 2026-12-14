@@ -336,6 +336,8 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .branch .bi{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:#3A4245;color:rgba(255,255,255,.45);transition:all .3s}
 .branch .bi svg{width:15px;height:15px}
 .branch.on{color:#FFB48A}.branch.on .bi{background:var(--laranja);color:#fff}
+.branch.baixo{flex-direction:column;gap:5px;transform:translate(-50%,-14px);white-space:nowrap}
+.mapa:has(#branch.on) #branch7{color:#FFB48A}.mapa:has(#branch.on) #branch7 .bi{background:var(--laranja);color:#fff}
 .pipe-info{display:flex;align-items:center;gap:16px;margin-top:10px;padding:16px 18px;border-radius:14px;background:var(--carvao-2);min-height:84px}
 .pipe-info .fb{width:52px;height:52px;font-size:13px;flex:none;background:color-mix(in srgb,var(--c) 40%,transparent);color:#fff;box-shadow:none}
 .pipe-info .vazio-ic{width:52px;height:52px;border-radius:10px;border:2px dashed rgba(255,255,255,.2);flex:none}
@@ -791,7 +793,7 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
             <linearGradient id="gLuz" x1="0" x2="1"><stop offset="0" stop-color="#FFE58A" stop-opacity=".55"/><stop offset="1" stop-color="#FFE58A" stop-opacity="0"/></linearGradient>
             <pattern id="riscas" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5" height="10" fill="#D9483B"/><rect x="5" width="5" height="10" fill="#fff"/></pattern></defs>
           <!-- ramo das falhas (F6, F7): uma estrada mais estreita, que acende a laranja quando há falha -->
-          <path class="desvio-b" d="M500 250 C500 335 525 362 590 362 L700 362"/><path class="desvio" d="M500 250 C500 335 525 362 590 362 L700 362"/><path class="desvio-c" d="M500 250 C500 335 525 362 590 362 L700 362"/>
+          <path class="desvio-b" d="M500 250 C500 335 525 362 590 362 L880 362"/><path class="desvio" d="M500 250 C500 335 525 362 590 362 L880 362"/><path class="desvio-c" d="M500 250 C500 335 525 362 590 362 L880 362"/>
           <!-- estrada: berma, asfalto e tracejado; o progresso acende as bermas -->
           <path class="berma" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
           <path class="estrada" id="estrada" d="M100 250 C200 250 200 175 300 175 C400 175 400 250 500 250 C600 250 600 175 700 175 C800 175 800 250 900 250"/>
@@ -804,12 +806,14 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
             <rect x="-23" y="6" width="4" height="10" fill="#8A9396"/><rect x="19" y="6" width="4" height="10" fill="#8A9396"/></g>
           <!-- nomes dos pipes: escritos ao longo de uma linha paralela à estrada, por baixo dela -->
           <path id="guiaTopicos" fill="none" d="M100 279 C200 279 200 204 300 204 C400 204 400 279 500 279 C600 279 600 204 700 204 C800 204 800 279 900 279"/>
-          <path id="guiaFalhas" fill="none" d="M560 380 L720 380"/>
+          <path id="guiaFalhas" fill="none" d="M540 380 L640 380"/>
+          <path id="guiaAvisos" fill="none" d="M700 380 L860 380"/>
           <text class="tp"><textPath href="#guiaTopicos" startOffset="12.5%"><tspan class="pt">▮▮▮</tspan>&#8194;envios</textPath></text>
           <text class="tp"><textPath href="#guiaTopicos" startOffset="37.5%"><tspan class="pt">▮▮▮</tspan>&#8194;validados</textPath></text>
           <text class="tp"><textPath href="#guiaTopicos" startOffset="62.5%"><tspan class="pt">▮▮▮</tspan>&#8194;prontos-a-publicar</textPath></text>
           <text class="tp http"><textPath href="#guiaTopicos" startOffset="87.5%"><tspan class="pt">●</tspan> API do CKAN</textPath></text>
           <text class="tp"><textPath href="#guiaFalhas" startOffset="50%"><tspan class="pt">▮▮▮</tspan>&#8194;falhas</textPath></text>
+          <text class="tp"><textPath href="#guiaAvisos" startOffset="50%"><tspan class="pt">▮▮▮</tspan>&#8194;avisos</textPath></text>
           <g class="paragens"><circle cx="100" cy="250" r="10"/><circle cx="300" cy="175" r="10"/><circle cx="500" cy="250" r="10"/><circle cx="700" cy="175" r="10"/><circle cx="900" cy="250" r="10"/></g>
           <g id="bus" class="bus" style="opacity:0"><g transform="scale(1.35) translate(0 -2)">
             <polygon class="luz" points="19,1 40,-6 40,14 19,7"/>
@@ -820,9 +824,14 @@ footer .grupo-f{font-size:15px;font-weight:700;color:var(--amarelo)}
           </g></g>
         </svg>
         <!-- cada troço tem o nome do pipe que liga as duas paragens, no meio do troço e à mesma distância da estrada -->
-        <div class="branch" id="branch" style="left:70.6%;top:111%">
+        <!-- F6 e F7 são filters autónomos, ligados pelo tópico avisos -->
+        <div class="branch baixo" id="branch" style="left:68%;top:111%">
           <div class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0112 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 003.4 0"/></svg></div>
-          <span>F6 · F7 · alerta e email ao publicador</span>
+          <span>F6 · alerta</span>
+        </div>
+        <div class="branch baixo" id="branch7" style="left:88%;top:111%">
+          <div class="bi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
+          <span>F7 · email ao publicador</span>
         </div>
       </div>
       <div class="pipe-info" id="pInfo">
