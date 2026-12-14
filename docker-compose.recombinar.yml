@@ -1,0 +1,46 @@
+# Teste de recombinação do pipeline (guião do M3, secção 7: "inserir, retirar ou trocar um filter sem mexer nos
+# outros"). Insere o filter F8 Auditar publicação entre a F4 Classificar e a F5 Publicar:
+#
+#   antes:  F4 --[prontos-a-publicar]--> F5
+#   depois: F4 --[auditoria]--> F8 --[prontos-a-publicar]--> F5
+#
+# Nenhum ficheiro dos outros filters muda: só a configuração da F4 (para onde escreve) e um serviço novo.
+#   inserir:  docker compose -f docker-compose.yml -f docker-compose.recombinar.yml up -d
+#   retirar:  docker compose up -d --remove-orphans
+# O script recombinar.sh faz o teste completo.
+
+services:
+  # cria o tópico novo do pipe F4 -> F8 (o Kafka do MAP-Q não cria tópicos sozinho)
+  kafka-topico-auditoria:
+    image: apache/kafka:3.8.0
+    depends_on:
+      kafka-topicos:
+        condition: service_completed_successfully
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka-1:9092 --create --if-not-exists --topic auditoria --partitions 12 --replication-factor 3
+
+  # a F4 passa a escrever no tópico auditoria em vez de prontos-a-publicar
+  validacao:
+    environment:
+      TOPICO_F4_SAIDA: auditoria
+    depends_on:
+      kafka-topico-auditoria:
+        condition: service_completed_successfully
+
+  # o filter novo, com a mesma imagem dos outros nós (a classe está no mapq.jar)
+  auditoria:
+    build: .
+    restart: on-failure
+    entrypoint: ["java", "-cp", "/app/mapq.jar", "pt.uminho.mapq.auditoria.NoAuditoria"]
+    environment:
+      KAFKA_BROKERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+      TOPICO_F8_ENTRADA: auditoria
+      TOPICO_F8_SAIDA: prontos-a-publicar
+      TOPICO_REJEITADOS: rejeitados
+      JAVA_TOOL_OPTIONS: -Xmx128m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=32m
+    depends_on:
+      kafka-topico-auditoria:
+        condition: service_completed_successfully
+    deploy:
+      replicas: 2
