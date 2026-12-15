@@ -75,8 +75,9 @@ Os nomes dos tópicos, os períodos e os limites leem-se de variáveis de ambien
 
 Acrescenta um filter novo, a F8 Auditar, entre a F4 e a F5, sem mudar o código dos outros filters: a F4 passa a
 escrever no tópico `auditoria` (só configuração, em `docker-compose.recombinar.yml`), a F8 lê esse tópico, regista o
-envio e entrega-o em `prontos-a-publicar`. O script envia um ficheiro com a F8, retira-a e envia outro, e no fim mostra
-os ficheiros que o commit da F8 acrescentou (nenhum filter existente foi alterado).
+envio e entrega-o em `prontos-a-publicar`. O script envia um ficheiro com a F8 e mostra o caminho dele nos logs
+(F4 → F8 → F5), retira a F8 e envia outro (F4 → F5), e no fim mostra os ficheiros que o commit da F8 acrescentou
+(nenhum ficheiro existente foi alterado). O resultado fica em `recombinar.txt`, pronto para o relatório.
 
 Sem Docker, com Kafka e PostgreSQL já a correr: `mvn package` e depois `java -jar target/mapq.jar`
 (corre todos os nós num só processo e guarda os ficheiros numa pasta; ver as variáveis em `Config.java`).

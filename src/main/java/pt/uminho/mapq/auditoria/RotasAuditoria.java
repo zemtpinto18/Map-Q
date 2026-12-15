@@ -46,7 +46,7 @@ public class RotasAuditoria extends RouteBuilder {
 
     private void auditar(Exchange e) {
         ProntoAPublicar p = e.getIn().getBody(ProntoAPublicar.class);
-        LOG.info("AUDITORIA envio {} dataset {}: selo {}, pontuação {}, indicação NAP {}", p.id(), p.dataset(),
+        LOG.info("F8 Auditar - AUDITORIA envio {} dataset {}: selo {}, pontuação {}, indicação NAP {}", p.id(), p.dataset(),
                 p.selo(), p.pontuacao(), p.indicacaoNap());
     }
 

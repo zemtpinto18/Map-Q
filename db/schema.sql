@@ -13,6 +13,7 @@ CREATE TABLE fontes (
 -- {UC1.4.d} Arquivo de envios (os ficheiros ficam no armazenamento de objetos, DC4)
 CREATE TABLE envios (
     id             TEXT PRIMARY KEY,
+    numero         BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE,   -- n.º curto do envio (#1, #2, …), pela ordem de chegada
     fonte          TEXT NOT NULL REFERENCES fontes(id),
     dataset        TEXT NOT NULL,
     formato        TEXT NOT NULL,

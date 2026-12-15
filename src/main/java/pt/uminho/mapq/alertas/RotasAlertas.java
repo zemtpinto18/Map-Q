@@ -94,7 +94,7 @@ public class RotasAlertas extends RouteBuilder {
         if ("resolucaoDeAlertas".equals(m.get("tipo"))) {
             ResolucaoDeAlertas r = Json.MAPPER.convertValue(m, ResolucaoDeAlertas.class);
             int n = bd.resolverAlertas(r.dataset(), r.id(), r.tipos(), r.recebidoEm());
-            LOG.info("Envio {}: {} alerta(s) do dataset {} resolvido(s)", r.id(), n, r.dataset());
+            LOG.info("F6 Gerar alerta - Envio {}: {} alerta(s) do dataset {} resolvido(s)", r.id(), n, r.dataset());
             return;
         }
         FalhaDeQualidade f = Json.MAPPER.convertValue(m, FalhaDeQualidade.class);
@@ -107,9 +107,9 @@ public class RotasAlertas extends RouteBuilder {
         if (novo.isPresent()) {
             e.setProperty("topicoDestino", saidaF6);
             e.setProperty("saida", AlertaAberto.de(novo.get(), f));
-            LOG.info("Alerta {} criado ({}, envio {}); posto no tópico avisos", novo.get(), p, f.id());
+            LOG.info("F6 Gerar alerta - Alerta {} criado ({}, envio {}); posto no tópico avisos", novo.get(), p, f.id());
         } else {
-            LOG.info("Envio {}: {} já tem um alerta aberto (ou a mensagem é repetida); sem novo aviso", f.id(), p);
+            LOG.info("F6 Gerar alerta - Envio {}: {} já tem um alerta aberto (ou a mensagem é repetida); sem novo aviso", f.id(), p);
         }
     }
 
@@ -130,10 +130,10 @@ public class RotasAlertas extends RouteBuilder {
         String texto = inicio + a.motivo() + " Relatório: " + Config.urlPublico() + "/api/envios/" + a.id();
         // {UC5.2.i.1} Serviço de email (simulado) e {UC5.2.i.2} Caixa de avisos
         if (bd.registarAvisos(a.alertaId(), destino, a.fonte(), texto)) {
-            LOG.info("Envio {}: aviso do alerta {} enviado a {} (email simulado): {}", a.id(), a.alertaId(), destino,
+            LOG.info("F7 Notificar - Envio {}: aviso do alerta {} enviado a {} (email simulado): {}", a.id(), a.alertaId(), destino,
                     texto);
         } else {
-            LOG.info("Envio {}: o alerta {} já tinha sido avisado (mensagem repetida)", a.id(), a.alertaId());
+            LOG.info("F7 Notificar - Envio {}: o alerta {} já tinha sido avisado (mensagem repetida)", a.id(), a.alertaId());
         }
     }
 

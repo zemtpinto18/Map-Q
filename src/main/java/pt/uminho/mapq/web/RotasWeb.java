@@ -37,7 +37,11 @@ public class RotasWeb extends RouteBuilder {
                     e.getMessage().setBody(pagina);
                 });
         from("platform-http:/api/lista-envios?httpMethodRestrict=GET").routeId("listar-envios")
-                .process(e -> Json.responder(e, 200, bd.listarEnvios(40)));
+                .process(e -> Json.responder(e, 200, bd.listarEnvios((int) inteiro(e, "limite", 40, 1, 1000))));
+        from("platform-http:/api/numeros-envios?httpMethodRestrict=GET").routeId("numeros-envios")
+                .process(e -> Json.responder(e, 200, bd.numerosDosEnvios(inteiro(e, "depois", 0, 0, Long.MAX_VALUE))));
+        from("platform-http:/api/resumo-envios?httpMethodRestrict=GET").routeId("resumo-envios")
+                .process(e -> Json.responder(e, 200, bd.resumoDosEnvios()));
         from("platform-http:/api/catalogo?httpMethodRestrict=GET").routeId("listar-catalogo")
                 .process(e -> Json.responder(e, 200, bd.listarCatalogo()));
         // UC4.2, UC9.1, UC9.2: ecrã de comparação das autoridades e os seus indicadores (dias=0: todo o histórico)
@@ -168,6 +172,15 @@ public class RotasWeb extends RouteBuilder {
     static String recurso(String caminho) {
         byte[] b = recursoBytes(caminho);
         return b == null ? "<h1>Interface não encontrada</h1>" : new String(b, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** Um parâmetro inteiro do pedido (?nome=…), dentro de [min, max]; sem ele ou inválido, o valor por omissão. */
+    private static long inteiro(Exchange e, String nome, long omissao, long min, long max) {
+        String q = e.getIn().getHeader(nome, String.class);
+        if (q == null || !q.matches("\\d{1,18}")) {
+            return omissao;
+        }
+        return Math.max(min, Math.min(max, Long.parseLong(q)));
     }
 
     private static byte[] recursoBytes(String caminho) {

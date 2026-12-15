@@ -402,6 +402,8 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .row:hover .seg{background:var(--indigo);color:#fff;transform:translateX(2px)}
 .row:hover .nm{color:var(--indigo);text-decoration:underline;text-underline-offset:3px}
 .rows{padding:4px 10px 12px}
+.mais{display:block;margin:12px auto 4px;font:inherit;font-size:12.5px;font-weight:800;color:inherit;background:transparent;border:1px solid currentColor;border-radius:999px;padding:7px 16px;cursor:pointer;opacity:.7}
+.mais:hover,.mais:focus-visible{opacity:1}.mais:disabled{cursor:wait}
 .estado{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--tinta);margin-top:5px}
 .estado .ei{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;flex:none}
 .estado .ei svg{width:11px;height:11px}
@@ -961,7 +963,7 @@ const sigla=(id,peq)=>{const [s,n,c]=fonte(id);
     :`<span class="fb${peq?" p":""}" style="--c:${c}">${s}</span>`;};
 const CORSELO = {BOM:"#2F7D55",ACEITAVEL:"#B07D0C",FRACO:"#D9530F",DESATUALIZADO:"#5B47A8",REJEITADO:"#C0281D"};
 
-let envios = [], destaque = null, etapaVista = 0, alvo = 0, portalOn = true, conhecidos = new Map();
+let envios = [], resumo = {total:0,porEstado:{},pontuacaoMedia:null}, limiteLista = 40, destaque = null, etapaVista = 0, alvo = 0, portalOn = true, conhecidos = new Map();
 
 /* ---------- utilitários */
 function ha(iso){const s=Math.max(0,(Date.now()-new Date(iso))/1000);
@@ -978,14 +980,16 @@ function toast(txt,c="#7fd08f"){const t=document.createElement("div");t.classNam
   $("#toasts").appendChild(t);setTimeout(()=>t.remove(),4200); while($("#toasts").children.length>3)$("#toasts").firstChild.remove();}
 async function j(url,opt){const r=await fetch(url,opt);return r.json();}
 const eventos=[];
-// cada envio tem um número curto (#1, #2, …), pela ordem de chegada, para se ligar o mesmo envio nos acontecimentos,
-// na lista de envios recentes e no envio em acompanhamento
-const numeros=new Map(); let proxNumero=1;
-function numEnvio(id){if(!id)return "";if(!numeros.has(id))numeros.set(id,proxNumero++);return numeros.get(id);}
+// cada envio tem um número curto (#1, #2, …), dado pela base de dados quando chega: é o mesmo nos acontecimentos, na
+// lista de envios, nos alertas e no histórico, e não muda quando se recarrega a página
+const numeros=new Map(); let ultNumero=0;
+function numEnvio(id){return (id&&numeros.get(id))||"";}
+async function atualizarNumeros(){ // só pede os números dos envios que chegaram depois do último conhecido
+  (await j("/api/numeros-envios?depois="+ultNumero)).forEach(([id,n])=>{numeros.set(id,n); if(n>ultNumero)ultNumero=n;});}
 const FASE={F1:["#7CB0DF","receção"],F4:["#E5C250","classificação"],F5:["#6FD39A","publicação"],F6:["#FF7A66","falha"]};
 function evento(html,c,id,fase){eventos.unshift({t:new Date(),html,c,id,fase}); eventos.length=Math.min(eventos.length,6); pintarLog();}
 function pintarLog(){
-  $("#log").innerHTML=eventos.length?eventos.map((e,i)=>{const [cf,nome]=FASE[e.fase]||[e.c,""], cor=e.c==="#FF7A66"?e.c:cf, n=numEnvio(e.id); // rejeições e recusas a vermelho
+  $("#log").innerHTML=eventos.length?eventos.map((e,i)=>{const [cf,nome]=FASE[e.fase]||[e.c,""], cor=e.c==="#FF7A66"?e.c:cf, n=e.n=numEnvio(e.id); // rejeições e recusas a vermelho
     return `<div class="ev2${i===0?" novo":""}" style="--c:${cor}"><span class="nenv" title="Envio #${n}${e.id?" · id "+e.id:""}${nome?" · "+e.fase+" "+nome:""}">${n?"#"+n:"—"}</span>
       <span class="tx">${e.html}</span><span class="fase">${e.fase||""}</span><time>${e.t.toLocaleTimeString("pt-PT")}</time></div>`;}).join("")
    :`<div class="hint">Cada passo do envio aparece aqui: receção, validação, classificação, publicação e avisos.</div>`;}
@@ -1160,8 +1164,9 @@ async function exemplo(nome,fonte,formato,dataset){
 /* ---------- dados */
 async function carregar(){
   try{
-    const [lista,cat,alertas]=await Promise.all([j("/api/lista-envios"),j("/api/catalogo"),j("/api/alertas")]);
-    lista.slice().sort((a,b)=>String(a.recebidoEm).localeCompare(String(b.recebidoEm))).forEach(e=>numEnvio(e.id));
+    const [lista,cat,alertas,res]=await Promise.all([j("/api/lista-envios?limite="+limiteLista),j("/api/catalogo"),j("/api/alertas"),
+      j("/api/resumo-envios"),atualizarNumeros()]);
+    lista.forEach(e=>numeros.set(e.id,e.numero)); resumo=res;
     // notificações de mudança de estado
     lista.forEach(e=>{const antes=conhecidos.get(e.id);
       if(antes&&antes!==e.estado){
@@ -1183,13 +1188,14 @@ async function carregar(){
     pintarPipeline(); infoPipeline();
     ultCat=cat; ultAlertas=alertas;
     pintarKpis(); pintarCatalogo(cat); pintarLista(novos); pintarAlertas(alertas);
+    if(eventos.some(e=>e.id&&!e.n&&numEnvio(e.id)))pintarLog(); // acontecimento mostrado antes de o número chegar
     $("#atual").textContent="atualizado "+new Date().toLocaleTimeString("pt-PT");
   }catch(err){$("#atual").textContent="sem ligação ao servidor";}
 }
 function pintarKpis(){
-  const n=k=>envios.filter(e=>e.estado===k).length, tot=envios.length, pc=x=>tot?Math.round(x/tot*100):0;
-  const pts=envios.filter(e=>e.pontuacao!=null&&!e.rejeitado).map(e=>e.pontuacao);
-  const media=pts.length?Math.round(pts.reduce((a,b)=>a+b,0)/pts.length):null;
+  // indicadores de todos os envios (não só dos que a lista mostra)
+  const n=k=>resumo.porEstado[k]||0, tot=resumo.total, pc=x=>tot?Math.round(x/tot*100):0;
+  const media=resumo.pontuacaoMedia;
   const sm=media==null?null:media>=90?"BOM":media>=70?"ACEITAVEL":media>=40?"FRACO":"DESATUALIZADO";
   const pub=n("PUBLICADO"),rej=n("REJEITADO"),agu=n("A_AGUARDAR_PUBLICACAO")+n("A_AGUARDAR_METADADOS");
   const K=[["Envios",tot,"#7CB0DF",tot?100:0,"recebidos"],["Publicados",pub,"#2F9E68",pc(pub),pc(pub)+" % dos envios"],
@@ -1201,7 +1207,7 @@ function pintarKpis(){
 function pintarLista(novos){
   if(!envios.length){$("#rows").innerHTML=`<div class="vazio">${ICON.caixa}<p>Ainda não há envios.<br>Use um dos exemplos à esquerda.</p></div>`;return;}
   const lista=visiveis?envios.filter(e=>visiveis.has(e.dataset)):envios;
-  if(!lista.length){$("#rows").innerHTML=`<div class="vazio">${ICON.caixa}<p>Não há envios dos datasets escolhidos nos filtros.</p></div>`;return;}
+  if(!lista.length){$("#rows").innerHTML=`<div class="vazio">${ICON.caixa}<p>Não há envios dos datasets escolhidos nos filtros.</p></div>`+verMais();ligarVerMais();return;}
   const EST={EM_VALIDACAO:[ICON.relogio,"a ser validado"],PRONTO_A_PUBLICAR:[ICON.enviar,"a seguir para o portal"],
     A_AGUARDAR_PUBLICACAO:[ICON.relogio,"o portal não responde"],A_AGUARDAR_METADADOS:[ICON.relogio,"falta o selo no portal"],
     PUBLICADO:[ICON.ok,"no Portal MAP"],REJEITADO:[ICON.x,"não segue para o portal"]};
@@ -1215,9 +1221,14 @@ function pintarLista(novos){
       <div class="meta"><span class="fn" style="--c:${fcor}">${esc(fnome)}</span> · ${e.formato==="GEOJSON"?"GeoJSON":esc(e.formato)} · ${ha(e.recebidoEm)}</div>
       <div class="estado e-${e.estado}"><span class="ei">${ic}</span>${ESTADO[e.estado]||e.estado}${e.estado==="PUBLICADO"||e.estado==="EM_VALIDACAO"?"":`<small>· ${sub}</small>`}</div></div>
     <div class="sel">${s?`<span class="selo-l" style="--s:${c}">${rej?"Rejeitado":SELO[s]}${rej?"":`<b>${e.pontuacao??"—"}</b>`}</span>`:`<span class="selo-l vazio-s">a avaliar</span>`}<small>${rej?"falha bloqueante":nf}</small></div>
-    <span class="seg" title="Ver detalhe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>`;}).join("");
+    <span class="seg" title="Ver detalhe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg></span></div>`;}).join("")+verMais();
   document.querySelectorAll(".row").forEach(r=>r.onclick=()=>abrir(r.dataset.id));
+  ligarVerMais();
 }
+// a lista mostra os 40 envios mais recentes; o botão junta mais 40 de cada vez (até 1000)
+function verMais(){const falta=resumo.total-envios.length;
+  return falta>0&&limiteLista<1000?`<button type="button" class="mais" id="verMais">Ver mais ${Math.min(40,falta)} envios · ${envios.length} de ${resumo.total}</button>`:"";}
+function ligarVerMais(){const b=$("#verMais"); if(b)b.onclick=()=>{limiteLista+=40; b.disabled=true; b.textContent="A carregar…"; carregar();};}
 const ROSETA=(()=>{let p="";for(let i=0;i<32;i++){const a=-Math.PI/2+i*Math.PI/16,r=i%2?37:42;p+=(i?"L":"M")+(50+r*Math.cos(a)).toFixed(1)+" "+(50+r*Math.sin(a)).toFixed(1);}return p+"Z";})();
 let chaveCat="";
 // velocímetro: 40 segmentos num arco de 240°, com um degradê de várias cores; os números da escala ficam por fora do arco

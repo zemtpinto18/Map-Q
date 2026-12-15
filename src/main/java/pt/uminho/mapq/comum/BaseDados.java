@@ -850,9 +850,9 @@ public class BaseDados {
     /** Últimos envios, com o selo e a pontuação (UC6.2 Consultar histórico de envios). */
     public List<Map<String, Object>> listarEnvios(int limite) throws SQLException {
         String sql = "SELECT e.id, e.fonte, e.dataset, e.formato, e.nome_ficheiro, e.tamanho, e.estado, e.recebido_em, "
-                + "e.atualizado_em, c.bloqueante, c.pontuacao, c.selo, v.falhas, c.indicacao_nap FROM envios e "
+                + "e.atualizado_em, c.bloqueante, c.pontuacao, c.selo, v.falhas, c.indicacao_nap, e.numero FROM envios e "
                 + "LEFT JOIN classificacoes c ON c.envio_id = e.id LEFT JOIN validacoes v ON v.envio_id = e.id "
-                + "ORDER BY e.recebido_em DESC LIMIT ?";
+                + "ORDER BY e.numero DESC LIMIT ?";
         List<Map<String, Object>> out = new ArrayList<>();
         try (Connection c = ligar(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setInt(1, limite);
@@ -874,10 +874,51 @@ public class BaseDados {
                     m.put("selo", rs.getString(12));
                     m.put("falhas", rs.getObject(13) == null ? null : rs.getInt(13));
                     m.put("indicacaoNap", rs.getObject(14) == null ? null : rs.getBoolean(14));
+                    m.put("numero", rs.getLong(15));
                     out.add(m);
                 }
             }
         }
+        return out;
+    }
+
+    /**
+     * Números curtos dos envios (#1, #2, …) a partir de um número, para a interface mostrar sempre o mesmo número para
+     * o mesmo envio, em todos os ecrãs. Cada elemento é [id, número].
+     */
+    public List<List<Object>> numerosDosEnvios(long depoisDe) throws SQLException {
+        List<List<Object>> out = new ArrayList<>();
+        try (Connection c = ligar();
+             PreparedStatement ps = c.prepareStatement("SELECT id, numero FROM envios WHERE numero > ? ORDER BY numero")) {
+            ps.setLong(1, depoisDe);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(List.of(rs.getString(1), rs.getLong(2)));
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Totais de todos os envios, por estado, e a pontuação média dos classificados (indicadores do painel). */
+    public Map<String, Object> resumoDosEnvios() throws SQLException {
+        Map<String, Object> out = new LinkedHashMap<>();
+        Map<String, Object> porEstado = new LinkedHashMap<>();
+        long total = 0;
+        try (Connection c = ligar(); Statement st = c.createStatement()) {
+            try (ResultSet rs = st.executeQuery("SELECT estado, count(*) FROM envios GROUP BY estado")) {
+                while (rs.next()) {
+                    porEstado.put(rs.getString(1), rs.getLong(2));
+                    total += rs.getLong(2);
+                }
+            }
+            try (ResultSet rs = st.executeQuery("SELECT round(avg(pontuacao)) FROM classificacoes WHERE NOT bloqueante")) {
+                rs.next();
+                out.put("pontuacaoMedia", rs.getObject(1) == null ? null : rs.getInt(1));
+            }
+        }
+        out.put("total", total);
+        out.put("porEstado", porEstado);
         return out;
     }
 

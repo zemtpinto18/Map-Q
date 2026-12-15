@@ -588,11 +588,22 @@ por dois filters. Três pontos do protótipo não cumpriam isto e foram corrigid
 
 ### 7.3 Rastreabilidade nos registos
 - Todos os registos de um envio levam o seu identificador; `seguir.sh <id>` junta as linhas de todos os serviços
-  por ordem de tempo.
+  por ordem de tempo, com o tempo desde a receção, sem os pedidos HTTP do balanceador. As linhas da F6, F7 e F8
+  passam a começar pelo nome do filter, como as das outras rotas.
 
 ### 7.4 Testes automáticos por filter
 - Testes das rotas de cada filter com mensagens válidas e inválidas (`src/test/java/pt/uminho/mapq/rotas`). As
   classes `BaseDados` e `ClienteEstadoEnvio` deixaram de ser `final`, para os testes as poderem substituir.
+
+### 7.5 Número do envio e lista do painel
+- *Antes*: o número curto do envio (#12) era dado pelo browser, a contar dos 40 envios que a lista mostrava; ao
+  recarregar a página, o mesmo envio podia ter outro número. A lista e os indicadores do painel só contavam os 40
+  envios mais recentes.
+- *Agora*: o número é dado pela base de dados quando o envio chega (coluna `numero` da tabela `envios`) e é o mesmo
+  em todos os ecrãs. Os indicadores contam todos os envios (`/api/resumo-envios`), e a lista tem um botão "Ver
+  mais" que junta 40 envios de cada vez.
+- *Onde*: `db/schema.sql`, `BaseDados.listarEnvios`/`numerosDosEnvios`/`resumoDosEnvios`, `RotasWeb`,
+  `web/index.html`. É preciso recriar a base de dados (`docker compose down -v`).
 
 ## O que continua fora (simplificações assumidas)
 
