@@ -605,6 +605,30 @@ por dois filters. Três pontos do protótipo não cumpriam isto e foram corrigid
 - *Onde*: `db/schema.sql`, `BaseDados.listarEnvios`/`numerosDosEnvios`/`resumoDosEnvios`, `RotasWeb`,
   `web/index.html`. É preciso recriar a base de dados (`docker compose down -v`).
 
+## 8. Depois da apresentação: prazo para publicar
+
+### 8.1 A F5 cancela a publicação quando o portal não responde a tempo
+- *Antes*: com o Portal MAP em baixo, a F5 voltava a tentar sem limite (esperas de 2 s a 30 s). Um portal em baixo
+  durante dias deixava o envio preso para sempre, com os envios seguintes da mesma partição parados atrás dele, e
+  ninguém era avisado.
+- *Agora*: as novas tentativas têm um prazo, `PUBLICACAO_PRAZO_MS` (por omissão 1 hora), contado desde a
+  classificação do envio. Passado o prazo, a F5 cancela a publicação: o envio passa ao estado novo
+  *publicação cancelada*; a mensagem original vai para o tópico `rejeitados`, com o motivo, para se poder publicar
+  mais tarde sem nova validação; e a F5 escreve uma falha `PUBLICACAO_CANCELADA` no tópico `falhas`, para a F6
+  abrir um alerta e a F7 avisar o publicador de que tem de voltar a enviar. A validação e o selo ficam registados.
+  Como o prazo conta desde a classificação, os envios que esperavam na fila atrás de um envio preso e já passaram
+  o prazo são cancelados logo depois da primeira tentativa falhada, sem esperarem cada um mais uma hora. Quando um
+  envio do dataset é publicado, a F5 pede à F6 que resolva o alerta (mensagem `resolucaoDeAlertas`).
+- Uma falha ao marcar o envio como publicado (o Gestor do estado, dentro do MAP-Q) continua a repetir-se sempre:
+  nesse ponto o envio já está no portal e não deve ser cancelado.
+- O Kafka espera pelo consumidor da F5 o prazo e mais 5 minutos (`maxPollIntervalMs`), para não passar a mensagem a
+  outra réplica enquanto a primeira ainda está a tentar.
+- *Onde*: `RotasPublicacao` (`retryWhile` com o prazo, `cancelar`), `EstadoEnvio.PUBLICACAO_CANCELADA`,
+  `Mensagens` (`prontoAPublicar` passa à versão 2, com `recebidoEm`; problema `PUBLICACAO_CANCELADA`;
+  `ResolucaoDeAlertas.publicado`), `RotasAlertas` (texto do aviso), `web/index.html` e `web/relatorio.html`,
+  `docker-compose.yml` (`PUBLICACAO_PRAZO_MS`, `TOPICO_F5_FALHAS`), dois testes novos da F5 e o script `prazo.sh`,
+  que mostra o caso completo com um prazo de 1 minuto.
+
 ## O que continua fora (simplificações assumidas)
 
 - Escalamento de alertas (UC5.3) e alerta de dataset sem envios há 30 dias (RN08): precisam do nó de tarefas

@@ -44,16 +44,20 @@ x-mapq: &mapq
     TOPICO_F4_SAIDA: prontos-a-publicar
     TOPICO_F4_FALHAS: falhas
     TOPICO_F5_ENTRADA: prontos-a-publicar
+    TOPICO_F5_FALHAS: falhas
     TOPICO_F6_ENTRADA: falhas
     TOPICO_F6_SAIDA: avisos
     TOPICO_F7_ENTRADA: avisos
     TOPICO_REJEITADOS: rejeitados
     # períodos e limites: mensagens lidas de cada vez, espera antes de repetir uma mensagem que falhou por um serviço
-    # em baixo, e espera inicial e máxima entre as novas tentativas de publicação no portal (DC7)
+    # em baixo, espera inicial e máxima entre as novas tentativas de publicação no portal (DC7) e prazo para publicar,
+    # contado desde a classificação, depois do qual a publicação é cancelada e o publicador avisado (por omissão 1 h;
+    # para experimentar: PUBLICACAO_PRAZO_MS=60000 docker compose up -d)
     KAFKA_MAX_POLL_RECORDS: "5"
     ESPERA_FALHA_MS: "2000"
     PUBLICACAO_ESPERA_INICIAL_MS: "2000"
     PUBLICACAO_ESPERA_MAXIMA_MS: "30000"
+    PUBLICACAO_PRAZO_MS: "${PUBLICACAO_PRAZO_MS:-3600000}"
     JAVA_TOOL_OPTIONS: -Xmx128m -Xss512k -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:ReservedCodeCacheSize=32m
   depends_on: &mapq-deps
     kafka-topicos:

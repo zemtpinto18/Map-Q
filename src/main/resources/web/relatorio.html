@@ -340,7 +340,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const COR={BOM:"#2F7D55",ACEITAVEL:"#B07D0C",FRACO:"#D9530F",DESATUALIZADO:"#5B47A8",REJEITADO:"#C0281D"};
 const NOME={BOM:"Bom",ACEITAVEL:"Aceitável",FRACO:"Fraco",DESATUALIZADO:"Desatualizado",REJEITADO:"Rejeitado"};
 const GRAV={BLOQUEANTE:"Bloqueante",IMPORTANTE:"Importante",AVISO:"Aviso"};
-const ALERTA={ENVIO_REJEITADO:"Envio rejeitado",SELO_FRACO:"Selo Fraco",SELO_DESATUALIZADO:"Selo Desatualizado",VALIDADE_A_EXPIRAR:"Validade a expirar"};
+const ALERTA={ENVIO_REJEITADO:"Envio rejeitado",SELO_FRACO:"Selo Fraco",SELO_DESATUALIZADO:"Selo Desatualizado",VALIDADE_A_EXPIRAR:"Validade a expirar",PUBLICACAO_CANCELADA:"Publicação cancelada"};
 const SERIE=["#26188A","#0E7C86","#B5487A","#7A6A2F","#4D6B9A","#8A4FB0"];
 const FMT=f=>f==="GEOJSON"?"GeoJSON":f;
 const seloDe=p=>p==null?null:p>=90?"BOM":p>=70?"ACEITAVEL":p>=40?"FRACO":"DESATUALIZADO";

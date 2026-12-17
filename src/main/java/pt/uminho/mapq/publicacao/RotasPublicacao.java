@@ -1,6 +1,8 @@
 package pt.uminho.mapq.publicacao;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -20,8 +22,10 @@ import pt.uminho.mapq.comum.ClienteEstadoEnvio.TransicaoInvalida;
 import pt.uminho.mapq.comum.Config;
 import pt.uminho.mapq.comum.EstadoEnvio;
 import pt.uminho.mapq.comum.Json;
+import pt.uminho.mapq.comum.Mensagens.FalhaDeQualidade;
 import pt.uminho.mapq.comum.Mensagens.MensagemRejeitada;
 import pt.uminho.mapq.comum.Mensagens.ProntoAPublicar;
+import pt.uminho.mapq.comum.Mensagens.ResolucaoDeAlertas;
 import pt.uminho.mapq.comum.Topicos;
 
 /**
@@ -35,8 +39,15 @@ import pt.uminho.mapq.comum.Topicos;
  * </ol>
  * Cenário de falha S3: se o portal não responder no passo 1, o envio passa a "a aguardar publicação"; se falhar
  * só no passo 2, passa a "a aguardar metadados" (UC2.6.2, fluxo 3a), para ficar registado que o portal ainda
- * mostra o selo antigo. Em ambos os casos só o passo que falhou é repetido, com espera crescente, até o portal
- * voltar. Nada se perde (RNF05) e a validação dos envios seguintes continua (RNF19).
+ * mostra o selo antigo. Em ambos os casos só o passo que falhou é repetido, com espera crescente.
+ * <p>
+ * As novas tentativas têm um prazo (PUBLICACAO_PRAZO_MS, por omissão 1 hora), contado desde a classificação do envio.
+ * Se o portal não voltar a tempo, a F5 cancela a publicação: o envio passa a "publicação cancelada", a mensagem fica
+ * no tópico rejeitados com o motivo (para se poder publicar mais tarde sem nova validação) e a F5 escreve no tópico
+ * falhas, para a F6 abrir um alerta e a F7 avisar o publicador de que tem de voltar a enviar. Assim um portal em baixo
+ * durante muito tempo não prende a fila para sempre sem ninguém saber, e nada se perde (RNF05): a validação e o selo
+ * ficam registados. Enquanto isso, a validação dos envios seguintes continua (RNF19). Quando um envio do dataset é
+ * publicado, a F5 pede à F6 que resolva o alerta da publicação cancelada.
  */
 public class RotasPublicacao extends RouteBuilder {
 
@@ -50,9 +61,13 @@ public class RotasPublicacao extends RouteBuilder {
     /** DC7: espera inicial e máxima entre novas tentativas (PUBLICACAO_ESPERA_INICIAL_MS e _MAXIMA_MS). */
     private static final long ESPERA_INICIAL_MS = Long.parseLong(Config.env("PUBLICACAO_ESPERA_INICIAL_MS", "2000"));
     private static final long ESPERA_MAXIMA_MS = Long.parseLong(Config.env("PUBLICACAO_ESPERA_MAXIMA_MS", "30000"));
+    /** Prazo para publicar, contado desde a classificação do envio (PUBLICACAO_PRAZO_MS; por omissão, 1 hora). */
+    private static final long PRAZO_MS = Long.parseLong(Config.env("PUBLICACAO_PRAZO_MS", "3600000"));
 
     /** De onde a F5 lê (TOPICO_F5_ENTRADA; por omissão, prontos-a-publicar). */
     private static final String ENTRADA = Topicos.topico("F5_ENTRADA", Topicos.PRONTOS_A_PUBLICAR);
+    /** Para onde a F5 escreve a publicação cancelada e a sua resolução (TOPICO_F5_FALHAS; por omissão, falhas). */
+    private static final String FALHAS = Topicos.topico("F5_FALHAS", Topicos.FALHAS);
 
     private final ClienteEstadoEnvio estado;
 
@@ -63,15 +78,27 @@ public class RotasPublicacao extends RouteBuilder {
     @Override
     public void configure() {
         // DC7: o portal ou o Gestor do estado não respondem: repete o passo que falhou, com espera crescente
-        // (2 s, 4 s, 8 s... até 30 s), sem limite
+        // (2 s, 4 s, 8 s... até 30 s), enquanto estiver dentro do prazo; depois do prazo, cancela a publicação
         onException(HttpOperationFailedException.class, IOException.class)
-                .maximumRedeliveries(-1)
+                .retryWhile(this::dentroDoPrazo)
                 .redeliveryDelay(ESPERA_INICIAL_MS)
                 .useExponentialBackOff()
                 .backOffMultiplier(2.0)
                 .maximumRedeliveryDelay(ESPERA_MAXIMA_MS)
                 .retryAttemptedLogLevel(LoggingLevel.WARN)
-                .onRedelivery(this::marcarAguardar);
+                .onRedelivery(this::marcarAguardar)
+                .handled(true)
+                .process(this::cancelar)
+                .setBody(exchangeProperty("rejeitada"))
+                .setProperty("topicoDestino", constant(Topicos.rejeitados()))
+                .process(Topicos::prepararEnvio)
+                .marshal().json()
+                .to(Topicos.produzir(Topicos.rejeitados()))
+                .setBody(exchangeProperty("falha"))
+                .setProperty("topicoDestino", constant(FALHAS))
+                .process(Topicos::prepararEnvio)
+                .marshal().json()
+                .to(Topicos.produzir(FALHAS));
 
         // o envio já não está num estado publicável (ex.: mensagem repetida de um envio já publicado)
         onException(TransicaoInvalida.class)
@@ -86,9 +113,10 @@ public class RotasPublicacao extends RouteBuilder {
                 .marshal().json()
                 .to(Topicos.produzir(Topicos.rejeitados()));
 
-        // as novas tentativas seguram a leitura do tópico: dá-se ao consumidor até 15 min antes de o Kafka
+        // as novas tentativas seguram a leitura do tópico: dá-se ao consumidor o prazo e mais 5 min antes de o Kafka
         // o considerar parado (com o portal em baixo, os envios seguintes ficam na fila, sem se perderem)
-        from(Topicos.consumir(ENTRADA, "mapq-publicacao", "maxPollRecords=1&maxPollIntervalMs=900000"))
+        from(Topicos.consumir(ENTRADA, "mapq-publicacao",
+                "maxPollRecords=1&maxPollIntervalMs=" + Math.min(Integer.MAX_VALUE, PRAZO_MS + 300_000)))
                 .routeId("F5-publicar")
                 .setProperty("original", body())
                 .unmarshal().json(JsonLibrary.Jackson, ProntoAPublicar.class)
@@ -99,7 +127,13 @@ public class RotasPublicacao extends RouteBuilder {
                 .log("A publicar o envio ${exchangeProperty.idEnvio} no Portal MAP: selo, pontuação e indicação NAP")
                 .to("{{ckan.url}}/api/3/action/package_patch")
                 .process(this::marcarPublicado)
-                .log("Envio ${exchangeProperty.idEnvio} publicado no Portal MAP");
+                .log("Envio ${exchangeProperty.idEnvio} publicado no Portal MAP")
+                // resolve o alerta de uma publicação cancelada antes, do mesmo dataset, se houver (UC7.3)
+                .setBody(e -> ResolucaoDeAlertas.publicado(e.getProperty("pronto", ProntoAPublicar.class)))
+                .setProperty("topicoDestino", constant(FALHAS))
+                .process(Topicos::prepararEnvio)
+                .marshal().json()
+                .to(Topicos.produzir(FALHAS));
     }
 
     /** Passo 1 (UC2.6.2, passos 1 e 2): a nova versão, com a ligação para o ficheiro original no MAP-Q. */
@@ -159,6 +193,58 @@ public class RotasPublicacao extends RouteBuilder {
         } catch (Exception ex) {
             LOG.warn("Não foi possível marcar o envio {} como \"{}\": {}", id, novo.descricao(), ex.getMessage());
         }
+    }
+
+    /**
+     * Continua a tentar enquanto não passar o prazo desde a classificação. Uma falha ao marcar o envio como publicado
+     * (o Gestor do estado, dentro do MAP-Q) repete-se sempre: o envio já está no portal e não deve ser cancelado.
+     */
+    boolean dentroDoPrazo(Exchange e) {
+        if (PASSO_ESTADO.equals(e.getProperty(PASSO, String.class))) {
+            return true;
+        }
+        ProntoAPublicar p = e.getProperty("pronto", ProntoAPublicar.class);
+        return p == null || p.classificadoEm() == null
+                || Instant.now().isBefore(Instant.parse(p.classificadoEm()).plusMillis(PRAZO_MS));
+    }
+
+    /**
+     * Fim do prazo: o envio passa a "publicação cancelada" e prepara as duas mensagens a escrever, a original para o
+     * tópico rejeitados (com o motivo) e a falha para o tópico falhas (alerta e aviso ao publicador).
+     */
+    private void cancelar(Exchange e) {
+        ProntoAPublicar p = e.getProperty("pronto", ProntoAPublicar.class);
+        String passo = e.getProperty(PASSO, String.class);
+        String prazo = humano(Duration.ofMillis(PRAZO_MS));
+        String motivo = PASSO_METADADOS.equals(passo)
+                ? "O Portal MAP não respondeu durante " + prazo + ": a nova versão ficou publicada, mas o selo, a pontuação"
+                        + " e a indicação NAP não foram escritos nos metadados. Volte a enviar o ficheiro."
+                : "O Portal MAP não respondeu durante " + prazo + ": a publicação foi cancelada e a versão anterior"
+                        + " continua no portal. A validação ficou registada (selo " + p.selo() + ", " + p.pontuacao()
+                        + " pontos). Volte a enviar o ficheiro.";
+        try {
+            estado.mudar(p.id(), EstadoEnvio.PUBLICACAO_CANCELADA, motivo);
+        } catch (Exception ex) {
+            LOG.warn("Não foi possível marcar o envio {} como \"{}\": {}", p.id(),
+                    EstadoEnvio.PUBLICACAO_CANCELADA.descricao(), ex.getMessage());
+        }
+        LOG.warn("F5 Publicar - Envio {}: o Portal MAP não respondeu durante {} ao {}; publicação cancelada", p.id(),
+                prazo, passo);
+        e.setProperty("rejeitada", MensagemRejeitada.de(ENTRADA, "F5 Publicar", "publicação cancelada: " + motivo,
+                e.getProperty("original", String.class)));
+        e.setProperty("falha", FalhaDeQualidade.publicacaoCancelada(p, motivo));
+    }
+
+    /** O prazo em palavras ("1 hora", "2 minutos", "30 segundos"). */
+    static String humano(Duration d) {
+        long s = d.toSeconds();
+        if (s % 3600 == 0) {
+            return s / 3600 + (s == 3600 ? " hora" : " horas");
+        }
+        if (s % 60 == 0) {
+            return s / 60 + (s == 60 ? " minuto" : " minutos");
+        }
+        return s + " segundos";
     }
 
     private void marcarPublicado(Exchange e) throws Exception {

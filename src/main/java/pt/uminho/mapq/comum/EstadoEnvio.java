@@ -14,7 +14,12 @@ public enum EstadoEnvio {
     A_AGUARDAR_PUBLICACAO("a aguardar publicação"),
     /** UC2.6.2, fluxo 3a: a versão já está no portal, mas os metadados (selo, pontuação, NAP) ainda não. */
     A_AGUARDAR_METADADOS("a aguardar metadados"),
-    PUBLICADO("publicado");
+    PUBLICADO("publicado"),
+    /**
+     * O Portal MAP não respondeu dentro do prazo (PUBLICACAO_PRAZO_MS, contado desde a classificação): a F5 desiste
+     * de publicar e o publicador é avisado para voltar a enviar. A validação e o selo ficam registados.
+     */
+    PUBLICACAO_CANCELADA("publicação cancelada");
 
     private final String descricao;
 
@@ -29,10 +34,11 @@ public enum EstadoEnvio {
     public Set<EstadoEnvio> seguintes() {
         return switch (this) {
             case EM_VALIDACAO -> EnumSet.of(REJEITADO, PRONTO_A_PUBLICAR);
-            case PRONTO_A_PUBLICAR -> EnumSet.of(A_AGUARDAR_PUBLICACAO, A_AGUARDAR_METADADOS, PUBLICADO);
-            case A_AGUARDAR_PUBLICACAO -> EnumSet.of(A_AGUARDAR_METADADOS, PUBLICADO);
-            case A_AGUARDAR_METADADOS -> EnumSet.of(PUBLICADO);
-            case REJEITADO, PUBLICADO -> EnumSet.noneOf(EstadoEnvio.class);
+            case PRONTO_A_PUBLICAR -> EnumSet.of(A_AGUARDAR_PUBLICACAO, A_AGUARDAR_METADADOS, PUBLICADO,
+                    PUBLICACAO_CANCELADA);
+            case A_AGUARDAR_PUBLICACAO -> EnumSet.of(A_AGUARDAR_METADADOS, PUBLICADO, PUBLICACAO_CANCELADA);
+            case A_AGUARDAR_METADADOS -> EnumSet.of(PUBLICADO, PUBLICACAO_CANCELADA);
+            case REJEITADO, PUBLICADO, PUBLICACAO_CANCELADA -> EnumSet.noneOf(EstadoEnvio.class);
         };
     }
 

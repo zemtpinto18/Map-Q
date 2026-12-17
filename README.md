@@ -11,7 +11,11 @@ As alterações feitas na revisão de dezembro estão explicadas em [`docs/ALTER
 
 ## Como correr
 
-Requisitos: Docker com Docker Compose.
+Requisitos: Docker com Docker Compose (testado com o Docker Desktop no Windows, com os scripts no Git Bash). Não é
+preciso instalar Java nem Maven: a imagem é compilada dentro do Docker.
+
+Versões usadas: Java 21 (Eclipse Temurin), Apache Camel 4.8.0 (Java DSL), Apache Kafka 3.8.0 (imagem
+`apache/kafka:3.8.0`, modo KRaft, 3 brokers), PostgreSQL 16, MinIO e HAProxy 2.9.
 
 ```bash
 docker compose up --build          # arranca todos os nós da vista física do M2
@@ -35,6 +39,7 @@ Para a resiliência e as medições do relatório (secção 8):
 
 ```bash
 ./resiliencia.sh 100 10            # para uma réplica de validação e um broker durante a carga; nenhum envio se perde
+./prazo.sh                         # portal em baixo mais do que o prazo: a publicação é cancelada e o publicador avisado
 ./medicoes.sh                      # depois do demo.sh: tempo de validação por ficheiro (RNF07) e até ao aviso (RNF08)
 ```
 
@@ -60,12 +65,15 @@ Os nomes dos tópicos, os períodos e os limites leem-se de variáveis de ambien
 | `TOPICO_F1_SAIDA` | `envios` | tópico onde a F1 entrega o envio |
 | `TOPICO_F3_ENTRADA` / `TOPICO_F3_SAIDA` | `envios` / `validados` | tópicos da F3 |
 | `TOPICO_F4_ENTRADA` / `TOPICO_F4_SAIDA` / `TOPICO_F4_FALHAS` | `validados` / `prontos-a-publicar` / `falhas` | tópicos da F4 |
-| `TOPICO_F5_ENTRADA` | `prontos-a-publicar` | tópico da F5 |
+| `TOPICO_F5_ENTRADA` / `TOPICO_F5_FALHAS` | `prontos-a-publicar` / `falhas` | tópicos da F5 (o segundo para a publicação cancelada) |
 | `TOPICO_F6_ENTRADA` / `TOPICO_F6_SAIDA` / `TOPICO_F7_ENTRADA` | `falhas` / `avisos` / `avisos` | tópicos da F6 e da F7 |
 | `TOPICO_REJEITADOS` | `rejeitados` | mensagens que um filter não consegue ler |
 | `KAFKA_MAX_POLL_RECORDS` | `5` | mensagens lidas de cada vez por consumidor |
 | `ESPERA_FALHA_MS` | `2000` | espera antes de repetir depois de uma falha passageira |
 | `PUBLICACAO_ESPERA_INICIAL_MS` / `PUBLICACAO_ESPERA_MAXIMA_MS` | `2000` / `30000` | esperas da F5 quando o Portal MAP não responde |
+| `PUBLICACAO_PRAZO_MS` | `3600000` (1 hora) | prazo para publicar, desde a classificação; depois a publicação é cancelada |
+
+O prazo pode mudar-se sem editar ficheiros: `PUBLICACAO_PRAZO_MS=60000 docker compose up -d publicacao`.
 
 ### Teste de recombinação
 
@@ -122,6 +130,7 @@ estes tópicos: nenhuma rota chama outra nem lê da base de dados o que outra es
 | Dataset sem licença (Ciclovias de Famalicão, como no portal) | `geojson/ciclovias-famalicao.geojson` | Falha Importante F06; selo Fraco | RN07                 |
 | Portal MAP em baixo                    | `gtfs/bom-tudo-certo.zip`  | "a aguardar publicação"; publicado quando o portal volta   | S3, DC7, RNF05, RNF19 |
 | Só os metadados falham                 | `gtfs/bom-tudo-certo.zip`  | "a aguardar metadados"; publicado quando voltam            | UC2.6.2 3a           |
+| Portal em baixo mais do que o prazo (`prazo.sh`) | `gtfs/bom-tudo-certo.zip` | "publicação cancelada"; mensagem nos `rejeitados`, alerta e aviso ao publicador; o envio seguinte publicado resolve o alerta | DC7, RNF05 |
 | Mensagem estragada no tópico `envios`  | —                          | Vai para `rejeitados`; o envio seguinte passa normalmente  | RNF19, DC6           |
 | Fonte não registada, formato estranho  | —                          | 401 e 415, e a tentativa fica registada                    | UC1.2 2a, UC1.3 2a, RFT03 |
 | CSV de uma fonte sem dataset CSV (CIM do Cávado) | `csv/bom-tudo-certo.csv` | 422 à entrada; o selo do `cim-cavado-lote1` não muda | RFT03                |
@@ -336,11 +345,13 @@ impressão do browser (escolher "Guardar como PDF") e regista a exportação. Os
 
 ## Testes
 
-`mvn test` corre os testes do núcleo (validação, regras do selo, pontuação, identificação do formato, leitura
-dos ficheiros GTFS, falhas passageiras e permanentes e transições de estado), que não precisam de Kafka nem de
-base de dados. Também correm dentro do `docker compose up --build`, ao compilar a imagem.
+`mvn test` corre os 57 testes automáticos: os do núcleo (validação, regras do selo, pontuação, identificação do
+formato, leitura dos ficheiros GTFS, falhas passageiras e permanentes e transições de estado) e os das rotas de
+cada filter, com mensagens válidas e inválidas. Nenhum precisa de Kafka nem de base de dados. Também correm dentro do `docker compose up --build`, ao compilar a imagem.
 
 Os testes das rotas (`src/test/java/pt/uminho/mapq/rotas`) correm cada filter (F1, F3, F4, F5, F6, F7 e F8) com uma
 mensagem válida e uma inválida. A rota corre num contexto Camel próprio, com os tópicos Kafka, o Portal MAP e a
 base de dados simulados (`Bancada` e `Falsos`), e verifica-se o que o filter escreve em cada tópico de saída: uma
-mensagem válida vai para o tópico seguinte, e uma mensagem que não se lê vai para `rejeitados`.
+mensagem válida vai para o tópico seguinte, e uma mensagem que não se lê vai para `rejeitados`. Na F5 há também os
+dois lados do prazo de publicação: com o portal em baixo e o prazo já passado, a publicação é cancelada (mensagem
+em `rejeitados` e falha em `falhas`); dentro do prazo, a F5 volta a tentar e publica quando o portal responde.

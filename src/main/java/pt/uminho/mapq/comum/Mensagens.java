@@ -63,18 +63,23 @@ public final class Mensagens {
     }
 
     /** Tópico prontos-a-publicar: F4 Classificar → F5 Publicar (S2, mensagem 13). */
+    /**
+     * Versão 2: acrescenta recebidoEm, de que a F5 precisa para abrir e resolver o alerta de uma publicação cancelada
+     * (o Registo de alertas ordena os alertas pela receção do envio). O prazo de publicação conta desde classificadoEm.
+     */
     public record ProntoAPublicar(String tipo, int versao, String id, String fonte, String dataset, String formato,
                                   String referencia, int pontuacao, String selo, boolean indicacaoNap,
-                                  String classificadoEm) implements Mensagem {
+                                  String classificadoEm, String recebidoEm) implements Mensagem {
         public static ProntoAPublicar de(ValidacaoConcluida v, int pontuacao, String selo, boolean nap) {
-            return new ProntoAPublicar("prontoAPublicar", 1, v.id(), v.fonte(), v.dataset(), v.formato(), v.referencia(),
-                    pontuacao, selo, nap, Instant.now().toString());
+            return new ProntoAPublicar("prontoAPublicar", 2, v.id(), v.fonte(), v.dataset(), v.formato(), v.referencia(),
+                    pontuacao, selo, nap, Instant.now().toString(), v.recebidoEm());
         }
     }
 
     /**
-     * Problemas que o Classificador entrega ao Gestor de alertas pelo tópico falhas (UC5.0). Os três primeiros são
-     * o ponto de extensão "Falha de validação" do UC2.6.1; o último é o aviso preventivo da RN10.
+     * Problemas que chegam ao Gestor de alertas pelo tópico falhas (UC5.0). Os três primeiros são o ponto de extensão
+     * "Falha de validação" do UC2.6.1 e o quarto é o aviso preventivo da RN10, todos da F4; o último vem da F5, quando
+     * o Portal MAP não responde dentro do prazo.
      */
     public enum Problema {
         /** RN05: falha bloqueante, o envio é rejeitado e não é publicado. */
@@ -84,7 +89,9 @@ public final class Mensagens {
         /** RN01 e RN06: publicado com selo Desatualizado, sem indicação para o NAP. */
         SELO_DESATUALIZADO("Importante"),
         /** RN10: o calendário expira nos próximos dias. */
-        VALIDADE_A_EXPIRAR("Aviso");
+        VALIDADE_A_EXPIRAR("Aviso"),
+        /** O Portal MAP não respondeu dentro do prazo: a F5 cancelou a publicação e o envio tem de ser repetido. */
+        PUBLICACAO_CANCELADA("Importante");
 
         private final String gravidade;
 
@@ -98,7 +105,10 @@ public final class Mensagens {
         }
     }
 
-    /** Tópico falhas: F4 Classificar → F6 Gerar alerta (DC6). No C2 também F3 e o Monitor (M2, Tabela 34). */
+    /**
+     * Tópico falhas: F4 Classificar → F6 Gerar alerta (DC6); também F5 Publicar, quando cancela uma publicação. No C2
+     * também F3 e o Monitor (M2, Tabela 34).
+     */
     public record FalhaDeQualidade(String tipo, int versao, String id, String fonte, String dataset, String problema,
                                    String motivo, boolean bloqueante, String selo, String recebidoEm, String detetadaEm)
             implements Mensagem {
@@ -123,6 +133,13 @@ public final class Mensagens {
                     v.recebidoEm(), Instant.now().toString());
         }
 
+        /** F5: o Portal MAP não respondeu dentro do prazo e a publicação foi cancelada. */
+        public static FalhaDeQualidade publicacaoCancelada(ProntoAPublicar p, String motivo) {
+            return new FalhaDeQualidade("falhaDeQualidade", 3, p.id(), p.fonte(), p.dataset(),
+                    Problema.PUBLICACAO_CANCELADA.name(), motivo, false, p.selo(), p.recebidoEm(),
+                    Instant.now().toString());
+        }
+
         /** O problema como enumerado (mensagens antigas, sem o campo, são tratadas pelo campo bloqueante). */
         public Problema problemaOuDeduzido() {
             if (problema != null) {
@@ -133,15 +150,22 @@ public final class Mensagens {
     }
 
     /**
-     * Tópico falhas: F4 Classificar → F6 Gerar alerta (UC7.3). Um envio sem os problemas indicados em tipos resolve
-     * os alertas abertos desses tipos no dataset, abertos por envios recebidos antes dele. Quem escreve no Registo de
-     * alertas é só a F6: a F4 apenas diz, por mensagem, o que deixou de se verificar.
+     * Tópico falhas: F4 Classificar → F6 Gerar alerta (UC7.3); também F5 Publicar, depois de publicar. Um envio sem
+     * os problemas indicados em tipos resolve os alertas abertos desses tipos no dataset, abertos por envios recebidos
+     * antes dele. Quem escreve no Registo de alertas é só a F6: a F4 e a F5 apenas dizem, por mensagem, o que deixou
+     * de se verificar.
      */
     public record ResolucaoDeAlertas(String tipo, int versao, String id, String fonte, String dataset,
                                      List<String> tipos, String recebidoEm, String classificadoEm) implements Mensagem {
         public static ResolucaoDeAlertas de(ValidacaoConcluida v, List<String> tipos) {
             return new ResolucaoDeAlertas("resolucaoDeAlertas", 1, v.id(), v.fonte(), v.dataset(), tipos,
                     v.recebidoEm(), Instant.now().toString());
+        }
+
+        /** F5: um envio publicado resolve o alerta de uma publicação cancelada antes, do mesmo dataset. */
+        public static ResolucaoDeAlertas publicado(ProntoAPublicar p) {
+            return new ResolucaoDeAlertas("resolucaoDeAlertas", 1, p.id(), p.fonte(), p.dataset(),
+                    List.of(Problema.PUBLICACAO_CANCELADA.name()), p.recebidoEm(), p.classificadoEm());
         }
     }
 

@@ -3,11 +3,15 @@ package pt.uminho.mapq.rotas;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.apache.camel.Exchange;
 import org.junit.jupiter.api.Test;
@@ -201,7 +205,58 @@ class RotasFiltrosTest {
             ValidacaoConcluida v = validacao(false, List.of());
             b.enviar(Json.texto(ProntoAPublicar.de(v, 100, "Bom", true)));
             assertEquals(List.of(EstadoEnvio.PUBLICADO), estado.mudancas);
-            assertTrue(b.saidas.isEmpty());
+            // publicado: pede à F6 que resolva o alerta de uma publicação cancelada antes, se houver
+            assertEquals(1, b.saidas.size());
+            assertEquals("resolucaoDeAlertas", b.para("falhas").get(0).tipo());
+            assertEquals(List.of("PUBLICACAO_CANCELADA"), b.para("falhas").get(0).corpo().get("tipos"));
+        }
+    }
+
+    /** Um pronto a publicar classificado há tanto tempo que o prazo de publicação (1 hora) já passou. */
+    private static ProntoAPublicar classificadoHaDuasHoras() {
+        ProntoAPublicar p = ProntoAPublicar.de(validacao(false, List.of()), 68, "Fraco", false);
+        return new ProntoAPublicar(p.tipo(), p.versao(), p.id(), p.fonte(), p.dataset(), p.formato(), p.referencia(),
+                p.pontuacao(), p.selo(), p.indicacaoNap(), Instant.now().minus(Duration.ofHours(2)).toString(),
+                p.recebidoEm());
+    }
+
+    @Test
+    void f5CancelaAPublicacaoQuandoOPortalNaoRespondeDentroDoPrazo() throws Exception {
+        Falsos.Estado estado = new Falsos.Estado();
+        try (Bancada b = new Bancada(new RotasPublicacao(estado), "F5-publicar", "rejeitados", List.of(), a -> {
+            // o Portal MAP em baixo
+            a.weaveByToUri(".*resource_create").replace().throwException(new IOException("Connection refused"));
+            a.weaveByToUri(".*package_patch").replace().throwException(new IOException("Connection refused"));
+        })) {
+            b.enviar(Json.texto(classificadoHaDuasHoras()));
+            assertEquals(List.of(EstadoEnvio.PUBLICACAO_CANCELADA), estado.mudancas);
+            // a mensagem original fica nos rejeitados, com o motivo, e a F6 recebe a falha para avisar o publicador
+            assertTrue(((String) b.para("rejeitados").get(0).corpo().get("motivo")).startsWith("publicação cancelada"));
+            Bancada.Saida falha = b.para("falhas").get(0);
+            assertEquals("falhaDeQualidade", falha.tipo());
+            assertEquals("PUBLICACAO_CANCELADA", falha.corpo().get("problema"));
+            assertEquals(2, b.saidas.size());
+        }
+    }
+
+    @Test
+    void f5VoltaATentarDentroDoPrazoEPublicaQuandoOPortalVolta() throws Exception {
+        Falsos.Estado estado = new Falsos.Estado();
+        AtomicInteger pedidos = new AtomicInteger();
+        try (Bancada b = new Bancada(new RotasPublicacao(estado), "F5-publicar", "rejeitados", List.of(), a -> {
+            // o Portal MAP falha o primeiro pedido e responde ao segundo
+            a.weaveByToUri(".*resource_create").replace().process(e -> {
+                if (pedidos.incrementAndGet() == 1) {
+                    throw new IOException("Connection refused");
+                }
+                e.getIn().setBody("{\"success\":true}");
+            });
+            a.weaveByToUri(".*package_patch").replace().setBody(a.constant("{\"success\":true}"));
+        })) {
+            b.enviar(Json.texto(ProntoAPublicar.de(validacao(false, List.of()), 100, "Bom", true)));
+            assertEquals(2, pedidos.get());
+            assertEquals(List.of(EstadoEnvio.A_AGUARDAR_PUBLICACAO, EstadoEnvio.PUBLICADO), estado.mudancas);
+            assertTrue(b.para("rejeitados").isEmpty());
         }
     }
 

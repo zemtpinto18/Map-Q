@@ -289,5 +289,10 @@ class NucleoTest {
         assertTrue(EstadoEnvio.A_AGUARDAR_PUBLICACAO.podeMudarPara(EstadoEnvio.A_AGUARDAR_METADADOS));
         assertTrue(EstadoEnvio.A_AGUARDAR_METADADOS.podeMudarPara(EstadoEnvio.PUBLICADO));
         assertFalse(EstadoEnvio.A_AGUARDAR_METADADOS.podeMudarPara(EstadoEnvio.A_AGUARDAR_PUBLICACAO));
+        // o prazo de publicação acabou: só um envio ainda por publicar pode ser cancelado, e não sai daí
+        assertTrue(EstadoEnvio.A_AGUARDAR_PUBLICACAO.podeMudarPara(EstadoEnvio.PUBLICACAO_CANCELADA));
+        assertTrue(EstadoEnvio.A_AGUARDAR_METADADOS.podeMudarPara(EstadoEnvio.PUBLICACAO_CANCELADA));
+        assertFalse(EstadoEnvio.PUBLICADO.podeMudarPara(EstadoEnvio.PUBLICACAO_CANCELADA));
+        assertTrue(EstadoEnvio.PUBLICACAO_CANCELADA.seguintes().isEmpty());
     }
 }

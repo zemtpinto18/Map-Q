@@ -62,7 +62,7 @@ button,select,input{font-family:inherit}
 .folha .e-EM_VALIDACAO .ei,.folha .e-PRONTO_A_PUBLICAR .ei{background:rgba(124,176,223,.2);color:#BFD9F2}
 .folha .e-A_AGUARDAR_PUBLICACAO .ei,.folha .e-A_AGUARDAR_METADADOS .ei{background:rgba(229,194,80,.2);color:var(--amarelo)}
 .folha .e-PUBLICADO .ei{background:rgba(111,211,154,.2);color:#6FD39A}
-.folha .e-REJEITADO .ei{background:rgba(255,122,102,.2);color:#FF7A66}
+.folha .e-REJEITADO .ei,.folha .e-PUBLICACAO_CANCELADA .ei{background:rgba(255,122,102,.2);color:#FF7A66}
 .folha .aviso{border-top-color:rgba(255,255,255,.08)}
 .folha .aviso p{color:rgba(255,255,255,.88);font-size:13.5px;line-height:1.55}
 .folha .aviso{padding:14px 0}
@@ -421,7 +421,7 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .e-EM_VALIDACAO .ei{animation:pisca 1s infinite}
 .e-A_AGUARDAR_PUBLICACAO .ei,.e-A_AGUARDAR_METADADOS .ei{background:var(--amarelo-soft);color:#7A5E0A}
 .e-PUBLICADO .ei{background:var(--bom-soft);color:var(--bom)}
-.e-REJEITADO .ei{background:var(--rej-soft);color:var(--rej)}
+.e-REJEITADO .ei,.e-PUBLICACAO_CANCELADA .ei{background:var(--rej-soft);color:var(--rej)}
 .sel{display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:150px}
 .selo-l{display:inline-flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:999px;background:var(--s);color:#fff;font-size:13.5px;font-weight:800}
 .selo-l b{min-width:34px;text-align:center;padding:2px 8px;border-radius:999px;background:rgba(0,0,0,.25);font-variant-numeric:tabular-nums}
@@ -444,7 +444,7 @@ select{width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--lin
 .c-A_AGUARDAR_PUBLICACAO,.c-A_AGUARDAR_METADADOS{background:var(--amarelo-soft);color:#7A5E0A}
 .c-A_AGUARDAR_PUBLICACAO:before,.c-A_AGUARDAR_METADADOS:before{animation:pisca 1s infinite}
 .c-PUBLICADO{background:var(--bom-soft);color:var(--bom)}
-.c-REJEITADO{background:var(--rej-soft);color:var(--rej)}
+.c-REJEITADO,.c-PUBLICACAO_CANCELADA{background:var(--rej-soft);color:var(--rej)}
 .selo{display:inline-block;font-weight:700;font-size:12.5px;padding:4px 11px;border-radius:7px}
 .s-BOM{background:var(--bom);color:#fff}
 .s-ACEITAVEL{background:var(--aceit);color:#fff}
@@ -913,7 +913,8 @@ const ESTACOES = [
   ["publicar","Publicação","F5 · Ligação ao CKAN"],
   ["portal","Portal MAP","dados publicados"]];
 const ESTADO = {EM_VALIDACAO:"em validação",PRONTO_A_PUBLICAR:"pronto a publicar",A_AGUARDAR_PUBLICACAO:"a aguardar publicação",
-  A_AGUARDAR_METADADOS:"a aguardar metadados",PUBLICADO:"publicado",REJEITADO:"rejeitado"};
+  A_AGUARDAR_METADADOS:"a aguardar metadados",PUBLICADO:"publicado",REJEITADO:"rejeitado",
+  PUBLICACAO_CANCELADA:"publicação cancelada"};
 const SELO = {BOM:"Bom",ACEITAVEL:"Aceitável",FRACO:"Fraco",DESATUALIZADO:"Desatualizado"};
 const EXEMPLOS = [ // ficheiro (exemplos/<formato>/...), fonte, título, descrição, resultado esperado, separador[, formato, dataset]
   ["gtfs/bom-tudo-certo.zip","cm-braga","Tudo certo","Rede de TP de Braga, sem falhas (RN02)","BOM","GTFS"],
@@ -1020,7 +1021,8 @@ function etapaDe(e){
     case "PRONTO_A_PUBLICAR":return {n:4,modo:"now"};
     case "A_AGUARDAR_PUBLICACAO":return {n:4,modo:"wait"};
     case "A_AGUARDAR_METADADOS":return {n:5,modo:"wait"};
-    case "PUBLICADO":return {n:5,modo:"done"};}
+    case "PUBLICADO":return {n:5,modo:"done"};
+    case "PUBLICACAO_CANCELADA":return {n:4,modo:"bad"};}
   return {n:1,modo:"now"};
 }
 let modoAtual="";
@@ -1041,7 +1043,7 @@ setInterval(()=>{ // avança uma estação de cada vez: o envio "percorre" o pip
   busAlvo=pct; $("#bus").style.opacity=etapaVista?1:0;
   $("#bus").setAttribute("class","bus "+(etapaVista===alvo?modoAtual:""));
   $("#track").classList.toggle("erro",modoAtual==="bad"&&etapaVista===alvo);
-  const temFalha=destaque&&(destaque.estado==="REJEITADO"||["FRACO","DESATUALIZADO"].includes(destaque.selo));
+  const temFalha=destaque&&(destaque.estado==="REJEITADO"||destaque.estado==="PUBLICACAO_CANCELADA"||["FRACO","DESATUALIZADO"].includes(destaque.selo));
   $("#branch").classList.toggle("on",!!temFalha&&etapaVista===alvo);
 },380);
 function infoPipeline(){
@@ -1053,6 +1055,7 @@ function infoPipeline(){
   const extra=destaque.estado==="A_AGUARDAR_PUBLICACAO"?"O Portal MAP não responde; nova tentativa em breve":
     destaque.estado==="A_AGUARDAR_METADADOS"?"Versão publicada; falta escrever o selo nos metadados":
     destaque.estado==="REJEITADO"?"Falha bloqueante, não segue para o portal":
+    destaque.estado==="PUBLICACAO_CANCELADA"?"O Portal MAP não respondeu a tempo; o publicador foi avisado para voltar a enviar":
     destaque.estado==="PUBLICADO"?`Selo ${SELO[destaque.selo]||"—"}, ${destaque.pontuacao} pontos`:"";
   $("#pSub").innerHTML=`<b>${ESTADO[destaque.estado]||destaque.estado}</b><br>${esc(extra)}`;
 }
@@ -1175,10 +1178,12 @@ async function carregar(){
         if(e.estado==="PUBLICADO")evento(`${nm} publicado no Portal MAP`,"#6FD39A",e.id,"F5");
         if(e.estado==="REJEITADO")evento(`${nm} rejeitado (falha bloqueante) → tópico <i>falhas</i> → aviso ao publicador`,"#FF7A66",e.id,"F4");
         if(e.estado==="A_AGUARDAR_PUBLICACAO")evento(`${nm} a aguardar: o Portal MAP não respondeu, nova tentativa com espera crescente`,"#E5C250",e.id,"F5");
+        if(e.estado==="PUBLICACAO_CANCELADA")evento(`${nm} publicação cancelada: o Portal MAP não respondeu dentro do prazo → tópico <i>falhas</i> → aviso ao publicador`,"#FF7A66",e.id,"F5");
         if(e.estado==="A_AGUARDAR_METADADOS")evento(`${nm} versão publicada, mas os metadados (selo) ainda não: nova tentativa com espera crescente`,"#E5C250",e.id,"F5");
         if(e.estado==="PUBLICADO")toast(`${e.ficheiro}: publicado com selo ${SELO[e.selo]||"—"} (${e.pontuacao})`, "#7fd08f");
         if(e.estado==="REJEITADO")toast(`${e.ficheiro}: rejeitado — falha bloqueante`, "#ff8a7a");
         if(e.estado==="A_AGUARDAR_PUBLICACAO")toast(`${e.ficheiro}: Portal MAP não responde, fica a aguardar`, "#f2c14e");
+        if(e.estado==="PUBLICACAO_CANCELADA")toast(`${e.ficheiro}: publicação cancelada — o portal não respondeu a tempo`, "#ff8a7a");
         if(e.estado==="A_AGUARDAR_METADADOS")toast(`${e.ficheiro}: a aguardar a atualização dos metadados no portal`, "#f2c14e");}
       conhecidos.set(e.id,e.estado);});
     const novos=new Set(lista.filter(e=>!envios.some(x=>x.id===e.id)).map(e=>e.id));
@@ -1210,7 +1215,8 @@ function pintarLista(novos){
   if(!lista.length){$("#rows").innerHTML=`<div class="vazio">${ICON.caixa}<p>Não há envios dos datasets escolhidos nos filtros.</p></div>`+verMais();ligarVerMais();return;}
   const EST={EM_VALIDACAO:[ICON.relogio,"a ser validado"],PRONTO_A_PUBLICAR:[ICON.enviar,"a seguir para o portal"],
     A_AGUARDAR_PUBLICACAO:[ICON.relogio,"o portal não responde"],A_AGUARDAR_METADADOS:[ICON.relogio,"falta o selo no portal"],
-    PUBLICADO:[ICON.ok,"no Portal MAP"],REJEITADO:[ICON.x,"não segue para o portal"]};
+    PUBLICADO:[ICON.ok,"no Portal MAP"],REJEITADO:[ICON.x,"não segue para o portal"],
+    PUBLICACAO_CANCELADA:[ICON.x,"o portal não respondeu a tempo"]};
   $("#rows").innerHTML=lista.map(e=>{const [ic,sub]=EST[e.estado]||[ICON.relogio,""];
     const rej=e.rejeitado||e.estado==="REJEITADO", s=rej?"REJEITADO":e.selo, c=CORSELO[s]||"#5D6669";
     const nf=e.falhas==null?"":`${e.falhas} falha${e.falhas===1?"":"s"}`;
@@ -1304,7 +1310,7 @@ $("#fVert").onchange=()=>{filtro.vert=$("#fVert").value;aplicarFiltros();};
 document.querySelectorAll("#fSelo button").forEach(b=>b.onclick=()=>{filtro.selo=b.dataset.s;aplicarFiltros();});
 
 /* ---------- UC7.3 Consultar alertas ativos: por resolver e resolvidos (um envio Bom ou Aceitável resolve-os) */
-const ALERTA={ENVIO_REJEITADO:["Envio rejeitado","#C0281D"],SELO_FRACO:["Selo Fraco","#D9530F"],SELO_DESATUALIZADO:["Selo Desatualizado","#5B47A8"],VALIDADE_A_EXPIRAR:["Validade a expirar","#B07D0C"]};
+const ALERTA={ENVIO_REJEITADO:["Envio rejeitado","#C0281D"],SELO_FRACO:["Selo Fraco","#D9530F"],SELO_DESATUALIZADO:["Selo Desatualizado","#5B47A8"],VALIDADE_A_EXPIRAR:["Validade a expirar","#B07D0C"],PUBLICACAO_CANCELADA:["Publicação cancelada","#C0281D"]};
 const GRAVIDADE={BLOQUEANTE:"Bloqueante",IMPORTANTE:"Importante",AVISO:"Aviso"};
 function duracao(de,ate){const s=Math.max(0,((ate?new Date(ate):Date.now())-new Date(de))/1000);
   return s<60?`${Math.round(s)} s`:s<3600?`${Math.round(s/60)} min`:s<86400?`${Math.round(s/3600)} h`:`${Math.round(s/86400)} dia${Math.round(s/86400)===1?"":"s"}`;}
@@ -1389,7 +1395,7 @@ function explicarPontuacao(c,dims,falhas,NOMES,selo,cs){
 // histórico do envio: o percurso pelos filtros (o que cada um registou) e as mudanças de estado, por ordem de tempo
 function passosDoEnvio(d){
   const p=d.percurso||[]; if(!p.length)return (d.historico||[]).map(h=>({em:h.em,t:h.estado,f:"",m:h.motivo||"",ic:ICON.relogio}));
-  const ALERTA={ENVIO_REJEITADO:"envio rejeitado",SELO_FRACO:"selo Fraco",SELO_DESATUALIZADO:"selo Desatualizado",VALIDADE_A_EXPIRAR:"validade a terminar"};
+  const ALERTA={ENVIO_REJEITADO:"envio rejeitado",SELO_FRACO:"selo Fraco",SELO_DESATUALIZADO:"selo Desatualizado",VALIDADE_A_EXPIRAR:"validade a terminar",PUBLICACAO_CANCELADA:"publicação cancelada"};
   const out=[]; let aviso=null;
   p.forEach(e=>{
     if(e.tipo==="RECEBIDO")out.push({em:e.em,t:"Recebido",f:"F1",ic:ICON.rececao,
@@ -1404,7 +1410,7 @@ function passosDoEnvio(d){
       aviso.canais.push(e.a==="email"?`email para ${esc(e.b)}`:"caixa de avisos da fonte");
       aviso.m=aviso.canais.join(" e ");}
     else if(e.tipo==="ESTADO")out.push({em:e.em,t:e.estado,f:/publica|metadados/.test(e.estado)?"F5":"",
-      ic:e.estado==="publicado"?ICON.publicar:e.estado==="rejeitado"?ICON.x:ICON.relogio,m:esc(e.b||"")});
+      ic:e.estado==="publicado"?ICON.publicar:/rejeitado|cancelada/.test(e.estado)?ICON.x:ICON.relogio,m:esc(e.b||"")});
   });
   return out;
 }
@@ -1439,7 +1445,7 @@ async function abrir(id){
   const NOMES={completude:"Completude",valores:"Valores",atualidade:"Atualidade",consistencia:"Consistência",conformidade:"Conformidade",regularidade:"Regularidade"};
   const cs=CORSELO[selo]||"#5D6669", nf=d.falhas.length, fid=d.fonte;
   $("#drawer").style.setProperty("--sc",cs);
-  const ec={PUBLICADO:"#6FD39A",REJEITADO:"#FF7A66",A_AGUARDAR_PUBLICACAO:"#E5C250",A_AGUARDAR_METADADOS:"#E5C250"};
+  const ec={PUBLICADO:"#6FD39A",REJEITADO:"#FF7A66",PUBLICACAO_CANCELADA:"#FF7A66",A_AGUARDAR_PUBLICACAO:"#E5C250",A_AGUARDAR_METADADOS:"#E5C250"};
   const chaveEstado=Object.keys(ESTADO).find(k=>ESTADO[k]===d.estado)||d.estado;
   $("#drawer").innerHTML=`
    <div class="dh">

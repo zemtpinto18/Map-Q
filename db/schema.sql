@@ -139,7 +139,7 @@ CREATE TABLE alertas (
     envio_id             TEXT,                    -- envio que abriu o alerta
     fonte                TEXT,
     dataset              TEXT,
-    tipo                 TEXT NOT NULL,           -- ENVIO_REJEITADO, SELO_FRACO, SELO_DESATUALIZADO, VALIDADE_A_EXPIRAR
+    tipo                 TEXT NOT NULL,           -- ENVIO_REJEITADO, SELO_FRACO, SELO_DESATUALIZADO, VALIDADE_A_EXPIRAR, PUBLICACAO_CANCELADA
     gravidade            TEXT,
     chave                TEXT NOT NULL,           -- identifica "o mesmo problema"
     motivo               TEXT,

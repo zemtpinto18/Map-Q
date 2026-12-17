@@ -126,6 +126,8 @@ public class RotasAlertas extends RouteBuilder {
             case SELO_FRACO, SELO_DESATUALIZADO -> "O envio " + a.id() + " do dataset " + a.dataset()
                     + " foi publicado com avisos. ";
             case VALIDADE_A_EXPIRAR -> "Aviso preventivo sobre o dataset " + a.dataset() + ". ";
+            case PUBLICACAO_CANCELADA -> "O envio " + a.id() + " do dataset " + a.dataset()
+                    + " não foi publicado. ";
         };
         String texto = inicio + a.motivo() + " Relatório: " + Config.urlPublico() + "/api/envios/" + a.id();
         // {UC5.2.i.1} Serviço de email (simulado) e {UC5.2.i.2} Caixa de avisos
