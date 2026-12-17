@@ -13,7 +13,7 @@ import java.time.Duration;
  * Pedido síncrono ao {UC1.4.c} Gestor do estado do envio, que corre no nó de receção (M2, secção 6.4.3:
  * "validação e publicação → receção"). Usado pelo Classificador e pelo Gestor de publicação.
  */
-public final class ClienteEstadoEnvio {
+public class ClienteEstadoEnvio {
 
     public static final class TransicaoInvalida extends RuntimeException {
         public TransicaoInvalida(String msg) {

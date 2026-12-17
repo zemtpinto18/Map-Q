@@ -72,7 +72,7 @@ public final class VerificacaoCompletude implements VerificacaoGtfs {
             Map<String, String> l = t.linhas().get(i);
             for (String col : colunas) {
                 if (l.getOrDefault(col, "").isEmpty()) {
-                    c.add(Falha.erro(Dimensao.COMPLETUDE, "C05", ficheiro, FeedGtfs.Tabela.linhaNoFicheiro(i),
+                    c.add(Falha.importante(Dimensao.COMPLETUDE, "C05", ficheiro, FeedGtfs.Tabela.linhaNoFicheiro(i),
                             "Valor obrigatório vazio na coluna " + col));
                 }
             }

@@ -61,6 +61,20 @@ public final class Config {
         return env("CKAN_URL", "http://localhost:8090");
     }
 
+    /** UC1.1, fluxo 4b: tamanho máximo de um ficheiro enviado (por omissão 100 MB, o dobro do GTFS do RNF07). */
+    public static long maxTamanhoBytes() {
+        return Long.parseLong(env("MAX_TAMANHO_MB", "100")) * 1024 * 1024;
+    }
+
+    /**
+     * Endereço público do MAP-Q (o balanceador de carga). Serve para o Portal MAP ir buscar o ficheiro de cada
+     * versão publicada (UC2.6.2) e para as ligações para o relatório nos avisos (UC5.2).
+     */
+    public static String urlPublico() {
+        String u = env("MAPQ_URL_PUBLICO", "http://localhost:8081");
+        return u.endsWith("/") ? u.substring(0, u.length() - 1) : u;
+    }
+
     public static int httpPorta() {
         return Integer.parseInt(env("HTTP_PORT", "8080"));
     }

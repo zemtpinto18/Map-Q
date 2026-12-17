@@ -3,3 +3,5 @@ dados/
 *.iml
 .idea/
 .vscode/
+recombinar.txt
+recombinar-docker.log

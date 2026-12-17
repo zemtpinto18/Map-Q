@@ -1,6 +1,7 @@
 package pt.uminho.mapq.comum;
 
 import java.io.IOException;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -29,12 +30,12 @@ public final class ArmazenamentoPasta extends ArmazenamentoObjetos {
     @Override
     public byte[] ler(String referencia) throws IOException {
         if (referencia == null || !referencia.startsWith(PREFIXO)) {
-            throw new IOException("Referência inválida: " + referencia);
+            throw new NoSuchFileException(String.valueOf(referencia), null, "referência inválida");
         }
         Path p = raiz.resolve(referencia.substring(PREFIXO.length())).normalize();
         if (!p.startsWith(raiz.normalize())) {
-            throw new IOException("Referência fora do arquivo: " + referencia);
+            throw new NoSuchFileException(referencia, null, "referência fora do arquivo");
         }
-        return Files.readAllBytes(p);
+        return Files.readAllBytes(p); // NoSuchFileException se não existir
     }
 }

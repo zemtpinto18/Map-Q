@@ -1,0 +1,103 @@
+{
+ "type": "FeatureCollection",
+ "name": "Parques de Estacionamento de Braga",
+ "valido_ate": "2027-12-31",
+ "features": [
+  {
+   "type": "Feature",
+   "id": "P-CVINHA",
+   "properties": {
+    "nome": "Parque do Campo da Vinha",
+    "lugares": 412,
+    "tipo": "subterrâneo"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.42596,
+     41.55262
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "P-AVCENTRAL",
+   "properties": {
+    "nome": "Parque da Avenida Central",
+    "lugares": 380,
+    "tipo": "subterrâneo"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4205,
+     41.5506
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "P-ESTACAO",
+   "properties": {
+    "nome": "Parque da Estação de Braga",
+    "lugares": 250,
+    "tipo": "superfície"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4343,
+     41.548
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "P-MERCADO",
+   "properties": {
+    "nome": "Parque do Mercado Municipal",
+    "lugares": 190,
+    "tipo": "subterrâneo"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4279,
+     41.5547
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "P-HOSPITAL",
+   "properties": {
+    "nome": "Parque do Hospital de Braga",
+    "lugares": 900,
+    "tipo": "superfície"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.3995,
+     41.5678
+    ]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "P-ALTICE",
+   "properties": {
+    "nome": "Parque do Altice Forum Braga",
+    "lugares": 600,
+    "tipo": "superfície"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     -8.4176,
+     41.5426
+    ]
+   }
+  }
+ ]
+}

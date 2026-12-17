@@ -39,13 +39,13 @@ public final class VerificacaoAtualidade implements VerificacaoGtfs {
         }
         String ficheiro = feed.tem("calendar.txt") ? "calendar.txt" : "calendar_dates.txt";
         if (ultimaData == null) {
-            c.add(Falha.erro(Dimensao.ATUALIDADE, "A03", ficheiro, 0,
+            c.add(Falha.importante(Dimensao.ATUALIDADE, "A03", ficheiro, 0,
                     "Não foi possível determinar até quando o serviço está em vigor"));
         } else if (ultimaData.isBefore(hoje)) {
-            c.add(Falha.erro(Dimensao.ATUALIDADE, ClassificadorQualidade.REGRA_EXPIRADO, ficheiro, 0,
+            c.add(Falha.importante(Dimensao.ATUALIDADE, ClassificadorQualidade.REGRA_EXPIRADO, ficheiro, 0,
                     "O calendário expirou em " + ultimaData + " (RN01)"));
         } else if (!ultimaData.isAfter(hoje.plusDays(regras.diasAvisoExpiracao()))) {
-            c.add(Falha.aviso(Dimensao.ATUALIDADE, "A02", ficheiro, 0,
+            c.add(Falha.aviso(Dimensao.ATUALIDADE, ClassificadorQualidade.REGRA_A_EXPIRAR, ficheiro, 0,
                     "O calendário expira em " + ultimaData + ", dentro de " + regras.diasAvisoExpiracao() + " dias (RN10)"));
         }
         return c.resultado();

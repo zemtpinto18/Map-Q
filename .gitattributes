@@ -1,0 +1,2 @@
+# Scripts de shell com fim de linha Unix, para correrem no Git Bash e nos contentores Linux
+*.sh text eol=lf

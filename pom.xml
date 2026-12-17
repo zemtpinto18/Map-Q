@@ -84,6 +84,20 @@
 
     <build>
         <finalName>mapq</finalName>
+        <!-- os ficheiros de exemplo ficam numa só pasta, exemplos/ na raiz do projeto (usada pelo demo.sh e para
+             testar à mão); o Maven copia-a para dentro dos jars, para a página os servir em /exemplos/... -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
+                <directory>exemplos</directory>
+                <targetPath>exemplos</targetPath>
+                <excludes>
+                    <exclude>README.md</exclude>
+                </excludes>
+            </resource>
+        </resources>
         <plugins>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -122,6 +136,7 @@
                                 <include>pt/uminho/mapq/avaliacao/Falha*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/ClassificadorQualidade*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/RegrasQualidade*.class</include>
+                                <include>pt/uminho/mapq/avaliacao/CatalogoRegras*.class</include>
                                 <include>simplelogger.properties</include>
                                 <include>pt/uminho/mapq/rececao/**</include>
                             </includes>
@@ -147,6 +162,7 @@
                                 <include>pt/uminho/mapq/avaliacao/Falha*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/ClassificadorQualidade*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/RegrasQualidade*.class</include>
+                                <include>pt/uminho/mapq/avaliacao/CatalogoRegras*.class</include>
                                 <include>simplelogger.properties</include>
                                 <include>pt/uminho/mapq/web/**</include>
                                 <include>web/**</include>
@@ -174,6 +190,7 @@
                                 <include>pt/uminho/mapq/avaliacao/Falha*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/ClassificadorQualidade*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/RegrasQualidade*.class</include>
+                                <include>pt/uminho/mapq/avaliacao/CatalogoRegras*.class</include>
                                 <include>simplelogger.properties</include>
                                 <include>pt/uminho/mapq/avaliacao/**</include>
                             </includes>
@@ -199,6 +216,7 @@
                                 <include>pt/uminho/mapq/avaliacao/Falha*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/ClassificadorQualidade*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/RegrasQualidade*.class</include>
+                                <include>pt/uminho/mapq/avaliacao/CatalogoRegras*.class</include>
                                 <include>simplelogger.properties</include>
                                 <include>pt/uminho/mapq/publicacao/**</include>
                             </includes>
@@ -224,6 +242,7 @@
                                 <include>pt/uminho/mapq/avaliacao/Falha*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/ClassificadorQualidade*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/RegrasQualidade*.class</include>
+                                <include>pt/uminho/mapq/avaliacao/CatalogoRegras*.class</include>
                                 <include>simplelogger.properties</include>
                                 <include>pt/uminho/mapq/alertas/**</include>
                             </includes>
@@ -249,6 +268,7 @@
                                 <include>pt/uminho/mapq/avaliacao/Falha*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/ClassificadorQualidade*.class</include>
                                 <include>pt/uminho/mapq/avaliacao/RegrasQualidade*.class</include>
+                                <include>pt/uminho/mapq/avaliacao/CatalogoRegras*.class</include>
                                 <include>simplelogger.properties</include>
                                 <include>pt/uminho/mapq/ckan/**</include>
                             </includes>

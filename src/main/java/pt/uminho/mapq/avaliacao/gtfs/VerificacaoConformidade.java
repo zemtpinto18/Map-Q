@@ -29,18 +29,18 @@ public final class VerificacaoConformidade implements VerificacaoGtfs {
                 try {
                     ZoneId.of(tz);
                 } catch (DateTimeException e) {
-                    c.add(Falha.erro(Dimensao.CONFORMIDADE, "F01", "agency.txt", linha, "Fuso horário inválido: " + tz));
+                    c.add(Falha.importante(Dimensao.CONFORMIDADE, "F01", "agency.txt", linha, "Fuso horário inválido: " + tz));
                 }
             }
             String url = a.get("agency_url");
             if (url != null && !url.isEmpty() && !url.matches("(?i)^https?://\\S+$")) {
-                c.add(Falha.erro(Dimensao.CONFORMIDADE, "F02", "agency.txt", linha, "URL do operador inválido: " + url));
+                c.add(Falha.importante(Dimensao.CONFORMIDADE, "F02", "agency.txt", linha, "URL do operador inválido: " + url));
             }
         }
         if (ag.size() > 1) {
             FeedGtfs.Tabela routes = feed.tabela("routes.txt");
             if (routes != null && !routes.temColuna("agency_id")) {
-                c.add(Falha.erro(Dimensao.CONFORMIDADE, "F04", "routes.txt", 0,
+                c.add(Falha.importante(Dimensao.CONFORMIDADE, "F04", "routes.txt", 0,
                         "Com vários operadores, o routes.txt tem de ter a coluna agency_id"));
             }
         }
@@ -52,7 +52,7 @@ public final class VerificacaoConformidade implements VerificacaoGtfs {
         for (int i = 0; i < rt.size(); i++) {
             Map<String, String> r = rt.get(i);
             if (VerificacaoValores.vazio(r.get("route_short_name")) && VerificacaoValores.vazio(r.get("route_long_name"))) {
-                c.add(Falha.erro(Dimensao.CONFORMIDADE, "F05", "routes.txt", FeedGtfs.Tabela.linhaNoFicheiro(i),
+                c.add(Falha.importante(Dimensao.CONFORMIDADE, "F05", "routes.txt", FeedGtfs.Tabela.linhaNoFicheiro(i),
                         "A linha " + r.get("route_id") + " não tem route_short_name nem route_long_name"));
             }
         }
